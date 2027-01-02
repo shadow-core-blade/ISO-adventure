@@ -66,6 +66,7 @@ function normalizeChunkBuffers(input) {
       cx: ch[0],
       cz: ch[1],
       isEdited: Boolean(input.userData.isEdited),
+      useFloatPos: Boolean(input.userData.useFloatPos),
       minSurfaceH: Number.isFinite(input.userData.minSurfaceH) ? input.userData.minSurfaceH : -Infinity,
       minY: wb ? wb.min.y : (g.boundingBox ? g.boundingBox.min.y : -64),
       maxY: wb ? wb.max.y : (g.boundingBox ? g.boundingBox.max.y : 128),
@@ -212,6 +213,7 @@ export function createRegionBatcher({
         occluderTopY: NaN,
         isCompleteSolid: false,
         hasEdits: false,
+        hasFloatPos: false,
         hasVisible: true,
         dirVisMask: 63,
         shadowSavedVis: true,
@@ -295,6 +297,7 @@ export function createRegionBatcher({
 
   function recomputeSectorMetadata(sec) {
     let anyEdits = false;
+    let anyFloatPos = false;
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
     let minSurfaceH = Infinity;
@@ -302,8 +305,10 @@ export function createRegionBatcher({
     const occ = sec.chunkOccluders;
     occ.length = 0;
     for (const s of sec.slots.values()) {
+      if (s.useFloatPos) anyFloatPos = true;
       if (s.isEdited) {
         anyEdits = true;
+        anyFloatPos = true;
         allCompleteSurf = false;
       } else if (Number.isFinite(s.minSurfaceH)) {
         if (s.minSurfaceH < minSurfaceH) minSurfaceH = s.minSurfaceH;
@@ -326,6 +331,7 @@ export function createRegionBatcher({
       if (s.maxY > maxY) maxY = s.maxY;
     }
     sec.hasEdits = anyEdits;
+    sec.hasFloatPos = anyFloatPos;
     sec.occluderTopY = (!anyEdits && allCompleteSurf && Number.isFinite(minSurfaceH)) ? minSurfaceH : NaN;
     sec.isCompleteSolid = Number.isFinite(sec.occluderTopY);
     if (Number.isFinite(minX)) {
@@ -599,9 +605,9 @@ export function createRegionBatcher({
 
   function tryPatchSectorArena(sec) {
     if (!sec.arenaBuilt || sec.fullRebuildNeeded) return false;
-    // Check if any pending chunk introduces edits requiring Int16 -> Float32 promotion
+    // Check if any pending chunk requires Int16 -> Float32 promotion
     for (const c of sec.pendingAdd.values()) {
-      if (c.isEdited && sec.useInt16Pos) return false;
+      if ((c.isEdited || c.useFloatPos) && sec.useInt16Pos) return false;
     }
 
     // Apply removals first so freed slots can be reused immediately
@@ -700,6 +706,7 @@ export function createRegionBatcher({
           oICap: 0,
           oIUsed: 0,
           isEdited: Boolean(c.isEdited),
+          useFloatPos: Boolean(c.useFloatPos),
           minSurfaceH: c.minSurfaceH,
           minY: c.minY,
           maxY: c.maxY,
@@ -708,6 +715,7 @@ export function createRegionBatcher({
         sec.slots.set(id, slot);
       } else {
         slot.isEdited = Boolean(c.isEdited);
+        slot.useFloatPos = Boolean(c.useFloatPos);
         slot.minSurfaceH = c.minSurfaceH;
         slot.minY = c.minY;
         slot.maxY = c.maxY;
@@ -837,12 +845,17 @@ export function createRegionBatcher({
     let oVerts = 0;
     let oInds = 0;
     let anyEdits = false;
+    let anyFloatPos = false;
     const showOutMap = [];
 
     for (const [id, c] of sec.chunks) {
       const vc = c.positions ? (c.positions.length / 3) | 0 : 0;
       tVerts += vc;
-      if (c.isEdited) anyEdits = true;
+      if (c.useFloatPos) anyFloatPos = true;
+      if (c.isEdited) {
+        anyEdits = true;
+        anyFloatPos = true;
+      }
       ensureBucketedIndices(c);
       for (let d = 0; d < DIR_COUNT; d++) tDirInds[d] += bucketCounts[d];
       const showOut = !isOutlineChunkVisible || isOutlineChunkVisible(c.cx, c.cz);
@@ -859,7 +872,7 @@ export function createRegionBatcher({
     // Reserve ~25% growth headroom when sector is incomplete so arriving neighbors patch via bufferSubData
     const isComplete = sec.chunks.size === FULL_SECTOR_CHUNKS;
     const vertCap = isComplete ? tVerts : nextPow2(Math.ceil(tVerts * 1.25), 1024);
-    const useInt16Pos = !anyEdits;
+    const useInt16Pos = !anyFloatPos;
     const useU16Idx = vertCap <= 65535;
 
     sec.useInt16Pos = useInt16Pos;
@@ -925,6 +938,7 @@ export function createRegionBatcher({
         oICap: 0,
         oIUsed: 0,
         isEdited: Boolean(c.isEdited),
+        useFloatPos: Boolean(c.useFloatPos),
         minSurfaceH: c.minSurfaceH,
         minY: c.minY,
         maxY: c.maxY,

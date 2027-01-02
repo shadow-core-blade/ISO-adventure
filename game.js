@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import {settings,OPT_PRESETS,saveSettings,setSettingsDraftMode,resetSettings,createStarterInventorySlots,DEFAULT_KEYBINDS,DEFAULT_CONTROLLER_BINDS} from './js/settings.js';
-import {DEFAULT_HEIGHT_PROFILE,PROFILE_PRESETS,sanitizeProfilePoints} from './js/perlin.js';
 import {hash,smooth,noise,height,biome,WORLD_SEED,hydrologyAt,staticWaterAt,isSubmergedSandAt,terrainBlockCodeAt,collectChunkBiomeProps,isCaveAt,hasExposedCaveInColumn,BIOME_ID,BIOME_LABEL,BIOME_RARITY,WATER_KIND,NO_WATER_TOP,DEFAULT_TERRAIN_CONFIG,setTerrainConfig,getTerrainConfig,getTerrainConfigVersion,getSeaLevel} from './js/terrain.js';
 import {createTerrainGraphs} from './js/terrain-graph.js';
 import {loadPlayerModel,normalizeSkinFileToDataUrl} from './js/player-model.js';
@@ -33,34 +32,25 @@ import {createHorizonOcclusionCuller} from './js/occlusion-culler.js';
 import {WATER_TICK_MS,createWaterSim,getWaterSurfaceHeight,buildWaterGeometryData,computeWaterSubmersion,stepWaterBuoyancyAndDrag} from './js/water.js';
 const audio=createAudioEngine(settings);
 function buildTerrainConfigFromSettings(){
- const mode=settings.terrainMode==='classic'?'classic':settings.terrainMode==='perlin'?'perlin':'normal';
- const minH=Math.max(-64,Math.min(-8,Math.round(Number.isFinite(Number(settings.terrainMinHeight))?Number(settings.terrainMinHeight):DEFAULT_TERRAIN_CONFIG.minHeight)));
- const maxH=Math.max(Math.max(minH+16,24),Math.min(128,Math.round(Number.isFinite(Number(settings.terrainMaxHeight))?Number(settings.terrainMaxHeight):DEFAULT_TERRAIN_CONFIG.maxHeight)));
+ const minH=Math.max(-64,Math.min(-12,Math.round(Number.isFinite(Number(settings.terrainMinHeight))?Number(settings.terrainMinHeight):DEFAULT_TERRAIN_CONFIG.minHeight)));
+ const maxH=Math.max(Math.max(minH+24,32),Math.min(128,Math.round(Number.isFinite(Number(settings.terrainMaxHeight))?Number(settings.terrainMaxHeight):DEFAULT_TERRAIN_CONFIG.maxHeight)));
  return {
-  mode,
   seed:Number.isFinite(Number(settings.terrainSeed))?(Math.round(Number(settings.terrainSeed))|0):DEFAULT_TERRAIN_CONFIG.seed,
   octaves:Math.max(1,Math.min(6,Math.round(Number(settings.terrainOctaves)||DEFAULT_TERRAIN_CONFIG.octaves))),
-  frequency:Math.max(0.005,Math.min(0.06,Number.isFinite(Number(settings.terrainFrequency))?Number(settings.terrainFrequency):DEFAULT_TERRAIN_CONFIG.frequency)),
+  frequency:Math.max(0.004,Math.min(0.05,Number.isFinite(Number(settings.terrainFrequency))?Number(settings.terrainFrequency):DEFAULT_TERRAIN_CONFIG.frequency)),
   lacunarity:Math.max(1.2,Math.min(3.5,Number.isFinite(Number(settings.terrainLacunarity))?Number(settings.terrainLacunarity):DEFAULT_TERRAIN_CONFIG.lacunarity)),
   persistence:Math.max(0.2,Math.min(0.85,Number.isFinite(Number(settings.terrainPersistence))?Number(settings.terrainPersistence):DEFAULT_TERRAIN_CONFIG.persistence)),
-  amplitude:Math.max(0,Math.min(16,Number.isFinite(Number(settings.terrainAmplitude))?Number(settings.terrainAmplitude):DEFAULT_TERRAIN_CONFIG.amplitude)),
+  amplitude:Math.max(0.25,Math.min(3.0,Number.isFinite(Number(settings.terrainAmplitude))?Number(settings.terrainAmplitude):DEFAULT_TERRAIN_CONFIG.amplitude)),
   scale:Math.max(0.25,Math.min(4.0,Number.isFinite(Number(settings.terrainScale))?Number(settings.terrainScale):DEFAULT_TERRAIN_CONFIG.scale)),
-  cliffAngle:Math.max(1,Math.min(90,Math.round(Number.isFinite(Number(settings.terrainCliffAngle))?Number(settings.terrainCliffAngle):DEFAULT_TERRAIN_CONFIG.cliffAngle))),
-  mapRotation:((Math.round(Number.isFinite(Number(settings.terrainMapRotation))?Number(settings.terrainMapRotation):DEFAULT_TERRAIN_CONFIG.mapRotation)%360)+360)%360,
-  cliffSharpness:Math.max(0,Math.min(0.45,Number.isFinite(Number(settings.terrainCliffSharpness))?Number(settings.terrainCliffSharpness):DEFAULT_TERRAIN_CONFIG.cliffSharpness)),
   warpStrength:Math.max(0,Math.min(64,Number.isFinite(Number(settings.terrainWarpStrength))?Number(settings.terrainWarpStrength):DEFAULT_TERRAIN_CONFIG.warpStrength)),
   minHeight:minH,
   maxHeight:maxH,
-  seaLevel:mode==='classic'?64:0,
-  heightmapEnabled:mode==='normal'?settings.terrainHeightmapEnabled===true:settings.terrainHeightmapEnabled!==false,
-  perlinEnabled:settings.terrainPerlinEnabled!==false,
+  seaLevel:0,
   cavesEnabled:settings.terrainCavesEnabled!==false,
   erosionEnabled:settings.terrainErosionEnabled!==false,
   riversEnabled:settings.terrainRiversEnabled!==false,
-  sandBiomesEnabled:settings.terrainSandBiomes!==false,
-  sandCoverage:Math.max(0,Math.min(0.65,(Number.isFinite(Number(settings.terrainSandCoverage))?Number(settings.terrainSandCoverage):14)/100)),
   cliffStyle:settings.terrainCliffStyle==='stone'?'stone':'dirt',
-  profilePoints:sanitizeProfilePoints(settings.terrainProfilePoints)
+  biomeMapSpan:[1600,3400,5600].includes(Number(settings.terrainBiomeMapSpan))?Number(settings.terrainBiomeMapSpan):3400
  };
 }
 setTerrainConfig(buildTerrainConfigFromSettings());
@@ -233,7 +223,7 @@ const miningUniforms={
  uOutlineWidth:{value:settings.outlineWidth??0.04},
  uTileGridEnabled:{value:settings.tileGridEnabled===false?0:1},
  uTileGridOpacity:{value:Math.max(0,Math.min(0.4,(Number.isFinite(Number(settings.tileGridOpacity))?Number(settings.tileGridOpacity):14)/100))},
- uSeaLevel:{value:settings.terrainMode==='classic'?64:0},
+ uSeaLevel:{value:0},
  uToCam:{value:new THREE.Vector3(0.5,0.7,0.5).normalize()},
  uPlayerCenter:{value:new THREE.Vector3(0,0,0)},
  uFogColor:{value:SKY_BG_COLOR.clone()},
@@ -1294,6 +1284,51 @@ const faces=[
 const fastGreedyWS=createHeightmapGreedyWorkspace(CH);
 const syncEditedMerger=createEditedSliceMerger(CH);
 const syncOutlineMerger=createOutlineSpanMerger(CH);
+const SYNC_STRIDE=CH+2;
+const syncSandGrid=new Uint8Array(SYNC_STRIDE*SYNC_STRIDE);
+const syncWTopGrid=new Int16Array(SYNC_STRIDE*SYNC_STRIDE);
+const syncSurfGrid=new Uint8Array(SYNC_STRIDE*SYNC_STRIDE);
+const syncBiomeIdGrid=new Uint8Array(SYNC_STRIDE*SYNC_STRIDE);
+const syncMtnMaskGrid=new Float32Array(SYNC_STRIDE*SYNC_STRIDE);
+const syncLocalColTop=new Int16Array(CH*CH);
+const syncPropMap=new Map();
+const syncPropHalo=new Set();
+let syncPropBuf=new Int32Array(512*4);
+let syncPropLen=0;
+let syncVertCap=4096,syncIdxCap=6144,syncEdgeCap=2048;
+let syncPosBuf=new Float32Array(syncVertCap*3);
+let syncNrmBuf=new Int8Array(syncVertCap*3);
+let syncColBuf=new Uint8Array(syncVertCap*3);
+let syncAoBuf=new Uint8Array(syncVertCap);
+let syncSkyBuf=new Uint8Array(syncVertCap);
+let syncIdxBuf=new Uint32Array(syncIdxCap);
+let syncEdgePosBuf=new Float32Array(syncEdgeCap*3);
+let syncEdgeSkyBuf=new Uint8Array(syncEdgeCap);
+function ensureSyncVertCap(needed){
+ if(needed<=syncVertCap)return;
+ let next=syncVertCap;while(next<needed)next*=2;
+ const np=new Float32Array(next*3);np.set(syncPosBuf);syncPosBuf=np;
+ const nn=new Int8Array(next*3);nn.set(syncNrmBuf);syncNrmBuf=nn;
+ const nc=new Uint8Array(next*3);nc.set(syncColBuf);syncColBuf=nc;
+ const na=new Uint8Array(next);na.set(syncAoBuf);syncAoBuf=na;
+ const ns=new Uint8Array(next);ns.set(syncSkyBuf);syncSkyBuf=ns;
+ syncVertCap=next;
+}
+function ensureSyncIdxCap(needed){
+ if(needed<=syncIdxCap)return;
+ let next=syncIdxCap;while(next<needed)next*=2;
+ const ni=new Uint32Array(next);ni.set(syncIdxBuf);syncIdxBuf=ni;
+ syncIdxCap=next;
+}
+function ensureSyncEdgeCap(needed){
+ if(needed<=syncEdgeCap)return;
+ let next=syncEdgeCap;while(next<needed)next*=2;
+ const ne=new Float32Array(next*3);ne.set(syncEdgePosBuf);syncEdgePosBuf=ne;
+ const ns=new Uint8Array(next);ns.set(syncEdgeSkyBuf);syncEdgeSkyBuf=ns;
+ syncEdgeCap=next;
+}
+const SYNC_NON_SOLID_CODE=c=>c===BLOCK_TYPE_CODE.torch||c===BLOCK_TYPE_CODE.water||c===BLOCK_TYPE_CODE.flower_red||c===BLOCK_TYPE_CODE.flower_yellow||c===BLOCK_TYPE_CODE.flower_blue||c===BLOCK_TYPE_CODE.flower_white;
+const SYNC_FLOWER_CODE=c=>c===BLOCK_TYPE_CODE.flower_red||c===BLOCK_TYPE_CODE.flower_yellow||c===BLOCK_TYPE_CODE.flower_blue||c===BLOCK_TYPE_CODE.flower_white;
 function buildFastTerrainChunk(cx,cz){
  const x0=cx*CH,z0=cz*CH,stride=fastGreedyWS.stride,heights=fastGreedyWS.heights;
  if(editsByChunk.size){
@@ -1302,89 +1337,114 @@ function buildFastTerrainChunk(cx,cz){
    for(const vk of editKeys){const ex=decodeVoxelX(vk),ez=decodeVoxelZ(vk);if(ex>=x0-1&&ex<=x0+CH&&ez>=z0-1&&ez<=z0+CH)return null}
   }
  }
+ let anySyncWater=false;
+ for(let x=-1;x<=CH;x++){
+  const row=(x+1)*stride,wx=x0+x;
+  for(let z=-1;z<=CH;z++){
+   const info=hydrologyAt(wx,z0+z);
+   const gi=row+z+1;
+   heights[gi]=info.h;
+   syncSandGrid[gi]=info.isSand?1:0;
+   syncWTopGrid[gi]=info.waterTop;
+   if(info.waterTop!==NO_WATER_TOP&&x>=0&&x<CH&&z>=0&&z<CH)anySyncWater=true;
+   syncSurfGrid[gi]=info.surfaceCode??(info.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);
+   syncBiomeIdGrid[gi]=info.biomeId??BIOME_ID.PLAIN;
+   syncMtnMaskGrid[gi]=info.mtnMask||0;
+  }
+ }
  const cfg=getTerrainConfig();
- const isNormal=cfg.mode==='normal';
- if(isNormal){
-  let hasProp=false;
-  collectChunkBiomeProps(cx,cz,CH,()=>{hasProp=true});
-  if(hasProp)return null;
-  if(cfg.cavesEnabled!==false){
-   for(let lx=0;lx<CH;lx+=2)for(let lz=0;lz<CH;lz+=2){
-    const wx=x0+lx,wz=z0+lz;
-    if(hasExposedCaveInColumn(wx,wz,height(wx,wz)))return null;
+ if(cfg.cavesEnabled!==false){
+  for(let lx=0;lx<CH;lx+=2){
+   const row=(lx+1)*stride;
+   for(let lz=0;lz<CH;lz+=2){
+    const gi=row+lz+1;
+    if(hasExposedCaveInColumn(x0+lx,z0+lz,heights[gi],syncMtnMaskGrid[gi]))return null;
    }
   }
  }
- const sandGrid=new Uint8Array((CH+2)*(CH+2)),wTopGrid=new Int16Array((CH+2)*(CH+2)),surfGrid=new Uint8Array((CH+2)*(CH+2)),biomeIdGrid=new Uint8Array((CH+2)*(CH+2));
- for(let x=-1;x<=CH;x++){
-  const row=(x+1)*stride;
-  for(let z=-1;z<=CH;z++){
-   const info=hydrologyAt(x0+x,z0+z);
-   const gi=row+z+1;
-   heights[gi]=info.h;
-   sandGrid[gi]=info.isSand?1:0;
-   wTopGrid[gi]=info.waterTop;
-   surfGrid[gi]=info.surfaceCode??(info.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);
-   biomeIdGrid[gi]=info.biomeId??BIOME_ID.PLAIN;
+ syncPropMap.clear();syncPropHalo.clear();syncPropLen=0;
+ collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
+  syncPropMap.set(key(px,py,pz),pc);
+  if(syncPropLen+4>syncPropBuf.length){const nb=new Int32Array(syncPropBuf.length*2);nb.set(syncPropBuf);syncPropBuf=nb;}
+  syncPropBuf[syncPropLen++]=px;syncPropBuf[syncPropLen++]=py;syncPropBuf[syncPropLen++]=pz;syncPropBuf[syncPropLen++]=pc;
+ },(hx,hy,hz)=>{syncPropHalo.add(key(hx,hy,hz));});
+
+ let vCount=0,iCount=0,eCount=0;
+ const emitQuad=(x0p,y0p,z0p,x1p,y1p,z1p,x2p,y2p,z2p,x3p,y3p,z3p,nx,ny,nz,cr,cg,cb,a0,a1,a2,a3,sl)=>{
+  if(vCount+4>syncVertCap)ensureSyncVertCap(vCount+4);
+  if(iCount+6>syncIdxCap)ensureSyncIdxCap(iCount+6);
+  const o3=vCount*3;
+  syncPosBuf[o3]=x0p;syncPosBuf[o3+1]=y0p;syncPosBuf[o3+2]=z0p;
+  syncPosBuf[o3+3]=x1p;syncPosBuf[o3+4]=y1p;syncPosBuf[o3+5]=z1p;
+  syncPosBuf[o3+6]=x2p;syncPosBuf[o3+7]=y2p;syncPosBuf[o3+8]=z2p;
+  syncPosBuf[o3+9]=x3p;syncPosBuf[o3+10]=y3p;syncPosBuf[o3+11]=z3p;
+  const inx=nx*127,iny=ny*127,inz=nz*127;
+  syncNrmBuf[o3]=inx;syncNrmBuf[o3+1]=iny;syncNrmBuf[o3+2]=inz;
+  syncNrmBuf[o3+3]=inx;syncNrmBuf[o3+4]=iny;syncNrmBuf[o3+5]=inz;
+  syncNrmBuf[o3+6]=inx;syncNrmBuf[o3+7]=iny;syncNrmBuf[o3+8]=inz;
+  syncNrmBuf[o3+9]=inx;syncNrmBuf[o3+10]=iny;syncNrmBuf[o3+11]=inz;
+  const ucr=packU8(cr),ucg=packU8(cg),ucb=packU8(cb);
+  syncColBuf[o3]=ucr;syncColBuf[o3+1]=ucg;syncColBuf[o3+2]=ucb;
+  syncColBuf[o3+3]=ucr;syncColBuf[o3+4]=ucg;syncColBuf[o3+5]=ucb;
+  syncColBuf[o3+6]=ucr;syncColBuf[o3+7]=ucg;syncColBuf[o3+8]=ucb;
+  syncColBuf[o3+9]=ucr;syncColBuf[o3+10]=ucg;syncColBuf[o3+11]=ucb;
+  syncAoBuf[vCount]=packU8(a0);syncAoBuf[vCount+1]=packU8(a1);syncAoBuf[vCount+2]=packU8(a2);syncAoBuf[vCount+3]=packU8(a3);
+  const usl=packU8(sl);
+  syncSkyBuf[vCount]=usl;syncSkyBuf[vCount+1]=usl;syncSkyBuf[vCount+2]=usl;syncSkyBuf[vCount+3]=usl;
+  if(a0+a2>a1+a3){
+   syncIdxBuf[iCount]=vCount;syncIdxBuf[iCount+1]=vCount+1;syncIdxBuf[iCount+2]=vCount+2;
+   syncIdxBuf[iCount+3]=vCount;syncIdxBuf[iCount+4]=vCount+2;syncIdxBuf[iCount+5]=vCount+3;
+  }else{
+   syncIdxBuf[iCount]=vCount+1;syncIdxBuf[iCount+1]=vCount+2;syncIdxBuf[iCount+2]=vCount+3;
+   syncIdxBuf[iCount+3]=vCount+1;syncIdxBuf[iCount+4]=vCount+3;syncIdxBuf[iCount+5]=vCount;
   }
- }
- const positions=[],normals=[],cols=[],aoValues=[],indices=[],edgePositions=[];let count=0;
- const addQuad=(points,n,color,shade,a0,a1,a2,a3)=>{
-  const cr=color.r*shade,cg=color.g*shade,cb=color.b*shade;
-  for(let i=0;i<4;i++){const p=points[i];positions.push(p[0],p[1],p[2]);normals.push(n[0],n[1],n[2]);cols.push(cr,cg,cb)}
-  aoValues.push(a0,a1,a2,a3);
-  if(a0+a2>a1+a3)indices.push(count,count+1,count+2,count,count+2,count+3);
-  else indices.push(count+1,count+2,count+3,count+1,count+3,count);
-  count+=4;
+  vCount+=4;iCount+=6;
+ };
+ const emitEdgeQuad=(x0p,y0p,z0p,x1p,y1p,z1p,x2p,y2p,z2p,x3p,y3p,z3p,slByte)=>{
+  if(eCount+4>syncEdgeCap)ensureSyncEdgeCap(eCount+4);
+  const o3=eCount*3;
+  syncEdgePosBuf[o3]=x0p;syncEdgePosBuf[o3+1]=y0p;syncEdgePosBuf[o3+2]=z0p;
+  syncEdgePosBuf[o3+3]=x1p;syncEdgePosBuf[o3+4]=y1p;syncEdgePosBuf[o3+5]=z1p;
+  syncEdgePosBuf[o3+6]=x2p;syncEdgePosBuf[o3+7]=y2p;syncEdgePosBuf[o3+8]=z2p;
+  syncEdgePosBuf[o3+9]=x3p;syncEdgePosBuf[o3+10]=y3p;syncEdgePosBuf[o3+11]=z3p;
+  syncEdgeSkyBuf[eCount]=slByte;syncEdgeSkyBuf[eCount+1]=slByte;syncEdgeSkyBuf[eCount+2]=slByte;syncEdgeSkyBuf[eCount+3]=slByte;
+  eCount+=4;
  };
  const simpleCliffs=Boolean(settings.simpleCliffs);
  const edgeWidth=settings.outlinesEnabled===false?0:settings.outlineWidth,halfOW=edgeWidth*0.5,edgeY=.004;
  const disableAO=settings.ambientOcclusion===false;
  const cliffNorms=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
  const cliffShades=[.83,.83,.92,.92];
+ const TOP_SEAM_EPS=0.0015;
  const gStats=meshHeightmapBinaryGreedy4(fastGreedyWS,{
   disableAO,
   halfOW,
-  onTopQuad:(x,z,w,d,h,a0,a1,a2,a3)=>{
+  surfaceCodes:syncSurfGrid,
+  onTopQuad:(x,z,w,d,h,a0,a1,a2,a3,scArg)=>{
    const wx=x0+x,wz=z0+z,top=h+1;
-   const sc=surfGrid[(x+1)*stride+(z+1)];
-   if(w>1||d>1){
-    let mixed=false;
-    for(let dx=0;dx<w&&!mixed;dx++)for(let dz=0;dz<d;dz++){
-     if(surfGrid[(x+dx+1)*stride+(z+dz+1)]!==sc){mixed=true;break;}
-    }
-    if(mixed){
-     for(let dx=0;dx<w;dx++)for(let dz=0;dz<d;dz++){
-      const cSc=surfGrid[(x+dx+1)*stride+(z+dz+1)];
-      const cCol=colors[CODE_TO_BLOCK[cSc]||'grass']||colors.grass;
-      addQuad([[wx+dx,top,wz+dz+1],[wx+dx+1,top,wz+dz+1],[wx+dx+1,top,wz+dz],[wx+dx,top,wz+dz]],[0,1,0],cCol,1.13,a0,a1,a2,a3);
-     }
-     return;
-    }
-   }
-   addQuad([[wx,top,wz+d],[wx+w,top,wz+d],[wx+w,top,wz],[wx,top,wz]],[0,1,0],colors[CODE_TO_BLOCK[sc]||'grass']||colors.grass,1.13,a0,a1,a2,a3);
+   const sc=scArg||syncSurfGrid[(x+1)*stride+(z+1)];
+   const c=colors[CODE_TO_BLOCK[sc]||'grass']||colors.grass;
+   emitQuad(wx-TOP_SEAM_EPS,top,wz+d+TOP_SEAM_EPS,wx+w+TOP_SEAM_EPS,top,wz+d+TOP_SEAM_EPS,wx+w+TOP_SEAM_EPS,top,wz-TOP_SEAM_EPS,wx-TOP_SEAM_EPS,top,wz-TOP_SEAM_EPS,0,1,0,c.r*1.13,c.g*1.13,c.b*1.13,a0,a1,a2,a3,1);
   },
   onCliffSpan:(dir,x,z,len,lo,h,bL,bR,tL,tR)=>{
-   const n=cliffNorms[dir],shade=cliffShades[dir],top=h+1;
+   const n=cliffNorms[dir],nx=n[0],ny=n[1],nz=n[2],shade=cliffShades[dir],top=h+1;
    const span=Math.max(0.001,top-lo);
    const emitBand=(yLo,yHi,color)=>{
     const tl=(yLo-lo)/span,th=(yHi-lo)/span;
     const al=bL+(tL-bL)*tl,ar=bR+(tR-bR)*tl,ahL=bL+(tL-bL)*th,ahR=bR+(tR-bR)*th;
-    let pts;
-    const wx=x0+x,wz=z0+z;
-    if(dir===0)pts=[[wx+1,yLo,wz],[wx+1,yHi,wz],[wx+1,yHi,wz+len],[wx+1,yLo,wz+len]];
-    else if(dir===1)pts=[[wx,yLo,wz+len],[wx,yHi,wz+len],[wx,yHi,wz],[wx,yLo,wz]];
-    else if(dir===2)pts=[[wx+len,yLo,wz+1],[wx+len,yHi,wz+1],[wx,yHi,wz+1],[wx,yLo,wz+1]];
-    else pts=[[wx,yLo,wz],[wx,yHi,wz],[wx+len,yHi,wz],[wx+len,yLo,wz]];
-    addQuad(pts,n,color,shade,ar,ahR,ahL,al);
+    const wx=x0+x,wz=z0+z,cr=color.r*shade,cg=color.g*shade,cb=color.b*shade;
+    if(dir===0)emitQuad(wx+1,yLo,wz,wx+1,yHi,wz,wx+1,yHi,wz+len,wx+1,yLo,wz+len,nx,ny,nz,cr,cg,cb,ar,ahR,ahL,al,1);
+    else if(dir===1)emitQuad(wx,yLo,wz+len,wx,yHi,wz+len,wx,yHi,wz,wx,yLo,wz,nx,ny,nz,cr,cg,cb,ar,ahR,ahL,al,1);
+    else if(dir===2)emitQuad(wx+len,yLo,wz+1,wx+len,yHi,wz+1,wx,yHi,wz+1,wx,yLo,wz+1,nx,ny,nz,cr,cg,cb,ar,ahR,ahL,al,1);
+    else emitQuad(wx,yLo,wz,wx,yHi,wz,wx+len,yHi,wz,wx+len,yLo,wz,nx,ny,nz,cr,cg,cb,ar,ahR,ahL,al,1);
    };
    const gi=(x+1)*stride+(z+1);
-   const sc=surfGrid[gi];
-   const bid=biomeIdGrid[gi];
+   const sc=syncSurfGrid[gi];
+   const bid=syncBiomeIdGrid[gi];
    const sType=CODE_TO_BLOCK[sc]||'grass';
    if(sType==='alpine_stone'||sType==='stone'){emitBand(lo,top,colors[sType]||colors.stone);return}
-   if(sandGrid[gi]===1){
-    const wt=wTopGrid[gi];
+   if(syncSandGrid[gi]===1){
+    const wt=syncWTopGrid[gi];
     if(wt!==NO_WATER_TOP&&wt>h){
      const depth=wt-h;
      const stoneTop=depth>=9?h:h-1;
@@ -1393,7 +1453,7 @@ function buildFastTerrainChunk(cx,cz){
      if(sandLo<top)emitBand(sandLo,top,colors.sand);
      return;
     }
-    if(isNormal&&bid===BIOME_ID.SAND){
+    if(bid===BIOME_ID.SAND){
      const ssTop=h-3;
      if(lo<ssTop)emitBand(lo,ssTop,colors.stone);
      const ssLo=Math.max(lo,ssTop);
@@ -1411,7 +1471,7 @@ function buildFastTerrainChunk(cx,cz){
    }
    if(simpleCliffs){emitBand(lo,top,isSplitTopType(sType)?colors.dirt:(colors[sType]||colors.dirt));return}
    const stoneTop=h-3;
-   if(lo<stoneTop)emitBand(lo,stoneTop,(isNormal&&bid===BIOME_ID.MOUNTAIN)?(colors.alpine_stone||colors.stone):colors.stone);
+   if(lo<stoneTop)emitBand(lo,stoneTop,(bid===BIOME_ID.MOUNTAIN)?(colors.alpine_stone||colors.stone):colors.stone);
    const dirtStart=Math.max(lo,stoneTop);
    if(isSplitTopType(sType)){
     const underCol=(sType==='snow'&&bid===BIOME_ID.MOUNTAIN)?(colors.alpine_stone||colors.stone):colors.dirt;
@@ -1423,33 +1483,173 @@ function buildFastTerrainChunk(cx,cz){
   },
   onOutlineSpan:(dir,x,z,len,h)=>{
    const y=h+1+edgeY,wx=x0+x,wz=z0+z;
-   if(dir===0)edgePositions.push(wx+1-halfOW,y,wz,wx+1-halfOW,y,wz+len,wx+1+halfOW,y,wz+len,wx+1+halfOW,y,wz);
-   else if(dir===1)edgePositions.push(wx-halfOW,y,wz,wx-halfOW,y,wz+len,wx+halfOW,y,wz+len,wx+halfOW,y,wz);
-   else if(dir===2)edgePositions.push(wx,y,wz+1+halfOW,wx+len,y,wz+1+halfOW,wx+len,y,wz+1-halfOW,wx,y,wz+1-halfOW);
-   else edgePositions.push(wx,y,wz+halfOW,wx+len,y,wz+halfOW,wx+len,y,wz-halfOW,wx,y,wz-halfOW);
+   if(dir===0)emitEdgeQuad(wx+1-halfOW,y,wz,wx+1-halfOW,y,wz+len,wx+1+halfOW,y,wz+len,wx+1+halfOW,y,wz,255);
+   else if(dir===1)emitEdgeQuad(wx-halfOW,y,wz,wx-halfOW,y,wz+len,wx+halfOW,y,wz+len,wx+halfOW,y,wz,255);
+   else if(dir===2)emitEdgeQuad(wx,y,wz+1+halfOW,wx+len,y,wz+1+halfOW,wx+len,y,wz+1-halfOW,wx,y,wz+1-halfOW,255);
+   else emitEdgeQuad(wx,y,wz+halfOW,wx+len,y,wz+halfOW,wx+len,y,wz-halfOW,wx,y,wz-halfOW,255);
   }
  });
- ampe.stats.greedyQuads+=(gStats.topQuads+gStats.cliffQuads);
- ampe.stats.naiveFaces+=(gStats.naiveTopFaces+gStats.naiveCliffFaces);
- const vertTotal=positions.length/3;
- const skyArr=new Uint8Array(vertTotal);skyArr.fill(255);
- const aoArr=packU8Arr(aoValues);
- const nrmArr=packNormArr(normals);
- const colArr=packU8Arr(cols);
- const idxArr=vertTotal<=65535?new Uint16Array(indices):new Uint32Array(indices);
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.BufferAttribute(nrmArr,3,true));g.setAttribute('color',new THREE.BufferAttribute(colArr,3,true));g.setAttribute('aAO',new THREE.BufferAttribute(aoArr,1,true));g.setAttribute('aSkyLight',new THREE.BufferAttribute(skyArr,1,true));g.setIndex(new THREE.BufferAttribute(idxArr,1));g.computeBoundingSphere();g.computeBoundingBox();
- const mesh=new THREE.Mesh(g,mat);mesh.frustumCulled=true;mesh.receiveShadow=false;mesh.castShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.chunk=[cx,cz];mesh.userData.cxMid=cx*CH+CH*.5;mesh.userData.czMid=cz*CH+CH*.5;mesh.userData.isEdited=false;mesh.userData.minSurfaceH=gStats.minSurfaceH;
+ let propQuads=0,propNaive=0;
+ if(syncPropLen>0){
+  const isPropGroundOpaque=(wx,wy,wz)=>{
+   const lx=wx-x0,lz=wz-z0;
+   if(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH&&wy<=heights[(lx+1)*stride+(lz+1)])return true;
+   const vk=key(wx,wy,wz);
+   const pv=syncPropMap.get(vk);
+   if(pv!==undefined)return !SYNC_NON_SOLID_CODE(pv);
+   return syncPropHalo.has(vk);
+  };
+  const propAOLvl=(bx,by,bz,ax,ay,az,bx2,by2,bz2)=>{
+   if(disableAO)return 3;
+   const s1=isPropGroundOpaque(bx+ax,by+ay,bz+az)?1:0;
+   const s2=isPropGroundOpaque(bx+bx2,by+by2,bz+bz2)?1:0;
+   const cr=isPropGroundOpaque(bx+ax+bx2,by+ay+by2,bz+az+bz2)?1:0;
+   return calcAOLevel(s1,s2,cr);
+  };
+  const emitPropBox=(bx0,by0,bz0,bx1,by1,bz1,cr,cg,cb,sl)=>{
+   for(let fi=0;fi<faces.length;fi++){
+    const f=faces[fi],n=f.d,fv=f.v;
+    const shade=n[1]===1?1.13:n[1]===-1?.65:n[0]!==0?.83:.92;
+    emitQuad(
+     fv[0][0]?bx1:bx0,fv[0][1]?by1:by0,fv[0][2]?bz1:bz0,
+     fv[1][0]?bx1:bx0,fv[1][1]?by1:by0,fv[1][2]?bz1:bz0,
+     fv[2][0]?bx1:bx0,fv[2][1]?by1:by0,fv[2][2]?bz1:bz0,
+     fv[3][0]?bx1:bx0,fv[3][1]?by1:by0,fv[3][2]?bz1:bz0,
+     n[0],n[1],n[2],cr*shade,cg*shade,cb*shade,1,1,1,1,sl
+    );
+   }
+  };
+  if(halfOW>0)syncLocalColTop.fill(-32768);
+  const fvTop=faces[2].v;
+  for(let i=0;i<syncPropLen;i+=4){
+   const x=syncPropBuf[i],y=syncPropBuf[i+1],z=syncPropBuf[i+2],t=syncPropBuf[i+3];
+   if(SYNC_FLOWER_CODE(t)){
+    const fCol=colors[CODE_TO_BLOCK[t]||'flower_yellow']||colors.flower_yellow;
+    emitPropBox(x+0.44,y,z+0.44,x+0.56,y+0.34,z+0.56,0.06,0.26,0.04,0.96);
+    emitPropBox(x+0.30,y+0.30,z+0.30,x+0.70,y+0.54,z+0.70,fCol.r,fCol.g,fCol.b,1.0);
+    propQuads+=12;propNaive+=12;continue;
+   }
+   if(halfOW>0){const ci=(x-x0)*CH+(z-z0);if(y>syncLocalColTop[ci])syncLocalColTop[ci]=y;}
+   if(isPropGroundOpaque(x,y+1,z))continue;
+   propNaive++;
+   const ny=y+1;
+   const k0=propAOLvl(x,ny,z,-1,0,0,0,0,1),k1=propAOLvl(x,ny,z,1,0,0,0,0,1);
+   const k2=propAOLvl(x,ny,z,1,0,0,0,0,-1),k3=propAOLvl(x,ny,z,-1,0,0,0,0,-1);
+   if(k0===k1&&k1===k2&&k2===k3){
+    const bKey=(((((y-MIN_Y)&255)<<6)|(t&63))<<2|(k0&3))*256+255;
+    addHorizGreedyCell(syncEditedMerger,bKey,x-x0,z-z0);
+   }else{
+    const type=CODE_TO_BLOCK[t]||'stone';
+    const c=(type==='log'||type==='birch_log')?colors.wood:(colors[type]||colors.stone);
+    emitQuad(
+     x+fvTop[0][0],y+fvTop[0][1],z+fvTop[0][2],x+fvTop[1][0],y+fvTop[1][1],z+fvTop[1][2],
+     x+fvTop[2][0],y+fvTop[2][1],z+fvTop[2][2],x+fvTop[3][0],y+fvTop[3][1],z+fvTop[3][2],
+     0,1,0,c.r*1.13,c.g*1.13,c.b*1.13,aoLevelToFloat(k0),aoLevelToFloat(k1),aoLevelToFloat(k2),aoLevelToFloat(k3),1
+    );
+    propQuads++;
+   }
+  }
+  propQuads+=flushHorizGreedyBuckets(syncEditedMerger,(bKey,lx,lz,w,d)=>{
+   const high=Math.floor(bKey/256),aoF=aoLevelToFloat(high&3),t=(high>>>2)&63,y=((high>>>8)&255)+MIN_Y;
+   const type=CODE_TO_BLOCK[t]||'stone';
+   const c=(type==='log'||type==='birch_log')?colors.wood:(colors[type]||colors.stone);
+   const wx0=x0+lx,wx1=wx0+w,wz0=z0+lz,wz1=wz0+d,wy=y+1;
+   emitQuad(wx0,wy,wz1,wx1,wy,wz1,wx1,wy,wz0,wx0,wy,wz0,0,1,0,c.r*1.13,c.g*1.13,c.b*1.13,aoF,aoF,aoF,aoF,1);
+  });
+  for(let fi=0;fi<faces.length;fi++){
+   if(fi===2)continue;
+   const f=faces[fi],n=f.d,fv=f.v,nx=n[0],ny=n[1],nz=n[2],v0=fv[0];
+   const ux=fv[1][0]-v0[0],uy=fv[1][1]-v0[1],uz=fv[1][2]-v0[2];
+   const vx=fv[3][0]-v0[0],vy=fv[3][1]-v0[1],vz=fv[3][2]-v0[2];
+   const ua=ux!==0?0:uy!==0?1:2,va=vx!==0?0:vy!==0?1:2;
+   const us=ua===0?ux:ua===1?uy:uz,vs=va===0?vx:va===1?vy:vz;
+   const du0x=ua===0?-us:0,du0y=ua===1?-us:0,du0z=ua===2?-us:0;
+   const du1x=ua===0?us:0,du1y=ua===1?us:0,du1z=ua===2?us:0;
+   const dv0x=va===0?-vs:0,dv0y=va===1?-vs:0,dv0z=va===2?-vs:0;
+   const dv1x=va===0?vs:0,dv1y=va===1?vs:0,dv1z=va===2?vs:0;
+   const shade=ny===1?1.13:ny===-1?.65:nx!==0?.83:.92;
+   for(let i=0;i<syncPropLen;i+=4){
+    const x=syncPropBuf[i],y=syncPropBuf[i+1],z=syncPropBuf[i+2],t=syncPropBuf[i+3];
+    if(SYNC_NON_SOLID_CODE(t))continue;
+    const ax=x+nx,ay=y+ny,az=z+nz;
+    if(isPropGroundOpaque(ax,ay,az))continue;
+    propNaive++;
+    const k0=propAOLvl(ax,ay,az,du0x,du0y,du0z,dv0x,dv0y,dv0z),k1=propAOLvl(ax,ay,az,du1x,du1y,du1z,dv0x,dv0y,dv0z);
+    const k2=propAOLvl(ax,ay,az,du1x,du1y,du1z,dv1x,dv1y,dv1z),k3=propAOLvl(ax,ay,az,du0x,du0y,du0z,dv1x,dv1y,dv1z);
+    if(k0===k1&&k1===k2&&k2===k3){
+     if(fi===3)addHorizGreedyCell(syncEditedMerger,(((((y-MIN_Y)&255)<<6)|(t&63))<<2|(k0&3))*256+255,x-x0,z-z0);
+     else addVertGreedyCell(syncEditedMerger,(((((((fi===0||fi===1?x-x0:z-z0)&15)<<6)|(t&63))<<2)|(k0&3))<<8)|255,y,fi===0||fi===1?z-z0:x-x0);
+     continue;
+    }
+    const c=colors[CODE_TO_BLOCK[t]||'stone']||colors.stone;
+    emitQuad(
+     x+fv[0][0],y+fv[0][1],z+fv[0][2],x+fv[1][0],y+fv[1][1],z+fv[1][2],
+     x+fv[2][0],y+fv[2][1],z+fv[2][2],x+fv[3][0],y+fv[3][1],z+fv[3][2],
+     nx,ny,nz,c.r*shade,c.g*shade,c.b*shade,aoLevelToFloat(k0),aoLevelToFloat(k1),aoLevelToFloat(k2),aoLevelToFloat(k3),1
+    );
+    propQuads++;
+   }
+   if(fi===3){
+    propQuads+=flushHorizGreedyBuckets(syncEditedMerger,(bKey,lx,lz,w,d)=>{
+     const high=Math.floor(bKey/256),aoF=aoLevelToFloat(high&3),t=(high>>>2)&63,y=((high>>>8)&255)+MIN_Y;
+     const c=colors[CODE_TO_BLOCK[t]||'stone']||colors.stone;
+     emitQuad(x0+lx,y,z0+lz,x0+lx+w,y,z0+lz,x0+lx+w,y,z0+lz+d,x0+lx,y,z0+lz+d,0,-1,0,c.r*0.65,c.g*0.65,c.b*0.65,aoF,aoF,aoF,aoF,1);
+    });
+   }else{
+    propQuads+=flushVertGreedyBuckets(syncEditedMerger,(sigKey,hStart,startY,hLen,hY)=>{
+     const aoF=aoLevelToFloat((sigKey>>>8)&3),t=(sigKey>>>10)&63,plane=(sigKey>>>16)&15;
+     const c=colors[CODE_TO_BLOCK[t]||'stone']||colors.stone,cr=c.r*shade,cg=c.g*shade,cb=c.b*shade,y0=startY,y1=startY+hY;
+     if(fi===0)emitQuad(x0+plane+1,y0,z0+hStart,x0+plane+1,y1,z0+hStart,x0+plane+1,y1,z0+hStart+hLen,x0+plane+1,y0,z0+hStart+hLen,1,0,0,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+     else if(fi===1)emitQuad(x0+plane,y0,z0+hStart+hLen,x0+plane,y1,z0+hStart+hLen,x0+plane,y1,z0+hStart,x0+plane,y0,z0+hStart,-1,0,0,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+     else if(fi===4)emitQuad(x0+hStart+hLen,y0,z0+plane+1,x0+hStart+hLen,y1,z0+plane+1,x0+hStart,y1,z0+plane+1,x0+hStart,y0,z0+plane+1,0,0,1,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+     else emitQuad(x0+hStart,y0,z0+plane,x0+hStart,y1,z0+plane,x0+hStart+hLen,y1,z0+plane,x0+hStart+hLen,y0,z0+plane,0,0,-1,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+    });
+   }
+  }
+  if(halfOW>0){
+   const propTopLookup=(wx,wz)=>{
+    const lx=wx-x0,lz=wz-z0;
+    if(lx>=0&&lx<CH&&lz>=0&&lz<CH){const pt=syncLocalColTop[lx*CH+lz];if(pt!==-32768)return pt;}
+    return (lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH)?heights[(lx+1)*stride+(lz+1)]:MIN_Y;
+   };
+   for(let i=0;i<syncPropLen;i+=4){
+    if(SYNC_NON_SOLID_CODE(syncPropBuf[i+3]))continue;
+    const wx=syncPropBuf[i],wy=syncPropBuf[i+1],wz=syncPropBuf[i+2],lx=wx-x0,lz=wz-z0;
+    if(syncLocalColTop[lx*CH+lz]!==wy)continue;
+    if(wy>propTopLookup(wx+1,wz)&&!isPropGroundOpaque(wx+1,wy,wz))addOutlineEdgeCell(syncOutlineMerger,0,wy,255,lx,lz);
+    if(wy>propTopLookup(wx-1,wz)&&!isPropGroundOpaque(wx-1,wy,wz))addOutlineEdgeCell(syncOutlineMerger,1,wy,255,lx,lz);
+    if(wy>propTopLookup(wx,wz+1)&&!isPropGroundOpaque(wx,wy,wz+1))addOutlineEdgeCell(syncOutlineMerger,2,wy,255,lz,lx);
+    if(wy>propTopLookup(wx,wz-1)&&!isPropGroundOpaque(wx,wy,wz-1))addOutlineEdgeCell(syncOutlineMerger,3,wy,255,lz,lx);
+   }
+   flushOutlineEdgeSpans(syncOutlineMerger,(dir,a,b,len,wy,slByte)=>{
+    const y=wy+1+edgeY;
+    if(dir===0)emitEdgeQuad(x0+a+1-halfOW,y,z0+b,x0+a+1-halfOW,y,z0+b+len,x0+a+1+halfOW,y,z0+b+len,x0+a+1+halfOW,y,z0+b,slByte);
+    else if(dir===1)emitEdgeQuad(x0+a-halfOW,y,z0+b,x0+a-halfOW,y,z0+b+len,x0+a+halfOW,y,z0+b+len,x0+a+halfOW,y,z0+b,slByte);
+    else if(dir===2)emitEdgeQuad(x0+b,y,z0+a+1+halfOW,x0+b+len,y,z0+a+1+halfOW,x0+b+len,y,z0+a+1-halfOW,x0+b,y,z0+a+1-halfOW,slByte);
+    else emitEdgeQuad(x0+b,y,z0+a+halfOW,x0+b+len,y,z0+a+halfOW,x0+b+len,y,z0+a-halfOW,x0+b,y,z0+a-halfOW,slByte);
+   });
+  }
+ }
+ ampe.stats.greedyQuads+=(gStats.topQuads+gStats.cliffQuads+propQuads);
+ ampe.stats.naiveFaces+=(gStats.naiveTopFaces+gStats.naiveCliffFaces+propNaive);
+ const posArr=syncPosBuf.slice(0,vCount*3);
+ const nrmArr=syncNrmBuf.slice(0,vCount*3);
+ const colArr=syncColBuf.slice(0,vCount*3);
+ const aoArr=syncAoBuf.slice(0,vCount);
+ const skyArr=syncSkyBuf.slice(0,vCount);
+ const idxArr=vCount<=65535?new Uint16Array(syncIdxBuf.subarray(0,iCount)):syncIdxBuf.slice(0,iCount);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(posArr,3));g.setAttribute('normal',new THREE.BufferAttribute(nrmArr,3,true));g.setAttribute('color',new THREE.BufferAttribute(colArr,3,true));g.setAttribute('aAO',new THREE.BufferAttribute(aoArr,1,true));g.setAttribute('aSkyLight',new THREE.BufferAttribute(skyArr,1,true));g.setIndex(new THREE.BufferAttribute(idxArr,1));g.computeBoundingSphere();g.computeBoundingBox();
+ const mesh=new THREE.Mesh(g,mat);mesh.frustumCulled=true;mesh.receiveShadow=false;mesh.castShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.chunk=[cx,cz];mesh.userData.cxMid=cx*CH+CH*.5;mesh.userData.czMid=cz*CH+CH*.5;mesh.userData.isEdited=false;mesh.userData.useFloatPos=true;mesh.userData.minSurfaceH=gStats.minSurfaceH;mesh.userData.noWater=!anySyncWater;
  if(g.boundingBox)mesh.userData.worldBox=g.boundingBox.clone();
- if(edgeWidth>0&&edgePositions.length){
-  const eVerts=edgePositions.length/3,eQuads=eVerts>>2;
-  const edgeSky=new Uint8Array(eVerts);edgeSky.fill(255);
-  const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.Float32BufferAttribute(edgePositions,3));eg.setAttribute('aSkyLight',new THREE.BufferAttribute(edgeSky,1,true));
-  const useShared=settings.sharedOutlineIndices!==false&&eVerts<=65532;
+ if(edgeWidth>0&&eCount>0){
+  const eQuads=eCount>>2;
+  const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(syncEdgePosBuf.slice(0,eCount*3),3));eg.setAttribute('aSkyLight',new THREE.BufferAttribute(syncEdgeSkyBuf.slice(0,eCount),1,true));
+  const useShared=settings.sharedOutlineIndices!==false&&eCount<=65532;
   if(useShared){
    eg.setIndex(getSharedQuadIndexAttr());
    eg.setDrawRange(0,eQuads*6);
   }else{
-   const ei=eVerts<=65535?new Uint16Array(eQuads*6):new Uint32Array(eQuads*6);
+   const ei=eCount<=65535?new Uint16Array(eQuads*6):new Uint32Array(eQuads*6);
    for(let q=0;q<eQuads;q++){const b=q*4,o=q*6;ei[o]=b;ei[o+1]=b+1;ei[o+2]=b+2;ei[o+3]=b;ei[o+4]=b+2;ei[o+5]=b+3}
    eg.setIndex(new THREE.BufferAttribute(ei,1));
   }
@@ -1469,12 +1669,11 @@ function getSharedQuadIndexAttr(){
 }
 function build(cx,cz){
  const fastMesh=buildFastTerrainChunk(cx,cz);if(fastMesh)return fastMesh;
-const x0=cx*CH,z0=cz*CH,hs=new Int16Array((CH+2)*(CH+2)),bs=new Uint8Array((CH+2)*(CH+2)),sGrid=new Uint8Array((CH+2)*(CH+2)),bGrid=new Uint8Array((CH+2)*(CH+2)),wtGrid=new Int16Array((CH+2)*(CH+2));
+const x0=cx*CH,z0=cz*CH,hs=new Int16Array((CH+2)*(CH+2)),bs=new Uint8Array((CH+2)*(CH+2)),sGrid=new Uint8Array((CH+2)*(CH+2)),bGrid=new Uint8Array((CH+2)*(CH+2)),wtGrid=new Int16Array((CH+2)*(CH+2)),mmGrid=new Float32Array((CH+2)*(CH+2));
 const idx=(x,z)=>(x+1)*(CH+2)+(z+1);
-for(let x=-1;x<=CH;x++)for(let z=-1;z<=CH;z++){let wx=x0+x,wz=z0+z,inf=hydrologyAt(wx,wz),gi=idx(x,z);hs[gi]=inf.h;bs[gi]=inf.isSand?1:0;sGrid[gi]=inf.surfaceCode??(inf.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);bGrid[gi]=inf.biomeId??BIOME_ID.PLAIN;wtGrid[gi]=inf.waterTop}
+for(let x=-1;x<=CH;x++)for(let z=-1;z<=CH;z++){let wx=x0+x,wz=z0+z,inf=hydrologyAt(wx,wz),gi=idx(x,z);hs[gi]=inf.h;bs[gi]=inf.isSand?1:0;sGrid[gi]=inf.surfaceCode??(inf.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);bGrid[gi]=inf.biomeId??BIOME_ID.PLAIN;wtGrid[gi]=inf.waterTop;mmGrid[gi]=inf.mtnMask||0}
 const cfg=getTerrainConfig();
-const isNormal=cfg.mode==='normal';
-const cavesOn=isNormal&&cfg.cavesEnabled!==false;
+const cavesOn=cfg.cavesEnabled!==false;
 const propMap=new Map(),editTops=new Map(),editedCandidateYs=new Map(),emissiveSources=[];
 const addCand=(wx,wy,wz)=>{
  if(wx<x0||wx>=x0+CH||wz<z0||wz>=z0+CH)return;
@@ -1482,15 +1681,13 @@ const addCand=(wx,wy,wz)=>{
  if(!ys){ys=new Set();editedCandidateYs.set(candidateColumn,ys)}
  ys.add(wy);
 };
-if(isNormal){
- collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
-  const pName=CODE_TO_BLOCK[pc];
-  if(!pName)return;
-  propMap.set(key(px,py,pz),pName);
-  addCand(px,py,pz);
-  if(!NON_SOLID_BLOCKS.has(pName)){const ck=colKey(px,pz);editTops.set(ck,Math.max(editTops.get(ck)??(MIN_Y-1),py))}
- });
-}
+collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
+ const pName=CODE_TO_BLOCK[pc];
+ if(!pName)return;
+ propMap.set(key(px,py,pz),pName);
+ addCand(px,py,pz);
+ if(!NON_SOLID_BLOCKS.has(pName)){const ck=colKey(px,pz);editTops.set(ck,Math.max(editTops.get(ck)??(MIN_Y-1),py))}
+});
 const typeAt=(x,y,z)=>{
  const k=key(x,y,z);
  if(edits.has(k))return edits.get(k);
@@ -1499,18 +1696,13 @@ const typeAt=(x,y,z)=>{
  if(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH){
   let i=idx(lx,lz),h=hs[i];
   if(y>h){const pv=propMap.get(k);return pv||null}
-  if(cavesOn&&isCaveAt(x,y,z,h))return null;
-  if(isNormal){
-   if(y===h)return CODE_TO_BLOCK[sGrid[i]]||'grass';
-   const bid=bGrid[i];
-   if(bid===BIOME_ID.SAND)return y>h-4?'sand':y>h-10?'sandstone':'stone';
-   if(bid===BIOME_ID.MOUNTAIN&&(h>=cfg.seaLevel+14||sGrid[i]===BLOCK_TYPE_CODE.alpine_stone))return 'alpine_stone';
-   if(wtGrid[i]!==NO_WATER_TOP&&wtGrid[i]>h)return y>=h-1?'sand':'stone';
-   if(y>h-4)return 'dirt';
-   return 'stone';
-  }
-  if(y===h)return bs[i]?'sand':'grass';
-  if(y>h-4)return bs[i]?'sand':'dirt';
+  if(cavesOn&&isCaveAt(x,y,z,h,mmGrid[i]))return null;
+  if(y===h)return CODE_TO_BLOCK[sGrid[i]]||'grass';
+  const bid=bGrid[i];
+  if(bid===BIOME_ID.SAND)return y>h-4?'sand':y>h-10?'sandstone':'stone';
+  if(bid===BIOME_ID.MOUNTAIN&&(h>=cfg.seaLevel+14||sGrid[i]===BLOCK_TYPE_CODE.alpine_stone))return 'alpine_stone';
+  if(wtGrid[i]!==NO_WATER_TOP&&wtGrid[i]>h)return y>=h-1?'sand':'stone';
+  if(y>h-4)return 'dirt';
   return 'stone';
  }
  return block(x,y,z);
@@ -1537,11 +1729,16 @@ for(let x=0;x<CH;x++)for(let z=0;z<CH;z++){
  for(const nh of [hs[idx(x+1,z)],hs[idx(x-1,z)],hs[idx(x,z+1)],hs[idx(x,z-1)]]){
   for(let y=Math.max(MIN_Y,nh+1);y<=h;y++)candidates.add(y);
  }
- if(cavesOn&&hasExposedCaveInColumn(wx,wz,baseH)){
+ if(cavesOn&&hasExposedCaveInColumn(wx,wz,baseH,mmGrid[idx(x,z)])){
   for(let y=Math.max(MIN_Y,baseH-9);y<=baseH;y++)candidates.add(y);
  }
  if(x===0&&!loaded.has(chunkKey(cx-1,cz))||x===CH-1&&!loaded.has(chunkKey(cx+1,cz))||z===0&&!loaded.has(chunkKey(cx,cz-1))||z===CH-1&&!loaded.has(chunkKey(cx,cz+1))){
-  for(let y=MIN_Y;y<=h;y++)candidates.add(y);
+  if(editsByChunk.size>0){
+   for(let y=MIN_Y;y<=h;y++)candidates.add(y);
+  }else{
+   const minNb=Math.min(hs[idx(x+1,z)],hs[idx(x-1,z)],hs[idx(x,z+1)],hs[idx(x,z-1)]);
+   for(let y=Math.max(MIN_Y,Math.min(minNb+1,baseH-14));y<=h;y++)candidates.add(y);
+  }
  }
  const editedYs=editedCandidateYs.get(ck);
  if(editedYs)for(const y of editedYs)if(y>=MIN_Y&&y<=MAX)candidates.add(y);
@@ -1560,7 +1757,9 @@ const MAX_SKY_DEPTH=6;
 const airSkyCache=new Map();
 const isSkyOpenAt=(x,y,z)=>{
  const ck=colKey(x,z);
- const top=Math.max(height(x,z),columnEditTops.get(ck)??(MIN_Y-1));
+ const lx=x-x0,lz=z-z0;
+ const baseCh=(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH)?hs[idx(lx,lz)]:height(x,z);
+ const top=Math.max(baseCh,columnEditTops.get(ck)??(MIN_Y-1));
  if(y>top)return true;
  if(!editsByColumn.has(ck)&&propMap.size===0&&!cavesOn)return false;
  for(let cy=y;cy<=top;cy++){if(isOpaqueAt(x,cy,z))return false}
@@ -2161,7 +2360,7 @@ function integrateWorkerChunk(data,fromWorkerIdx=-1){
  if(!hasWorkerBounds){geometry.computeBoundingSphere();geometry.computeBoundingBox();}
  const mesh=new THREE.Mesh(geometry,mat);
  if(fromWorkerIdx>=0)mesh._workerIdx=fromWorkerIdx;
- mesh.frustumCulled=true;mesh.receiveShadow=false;mesh.castShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.chunk=[cx,cz];mesh.userData.cxMid=cx*CH+CH*.5;mesh.userData.czMid=cz*CH+CH*.5;mesh.userData.isEdited=Boolean(data.hasEditPacket||isEditRebuild);mesh.userData.minSurfaceH=Number.isFinite(data.minSurfaceH)?data.minSurfaceH:-Infinity;mesh.userData.fromWorker=true;mesh.userData.noWater=!(data.waterPositions&&data.waterPositions.length);
+ mesh.frustumCulled=true;mesh.receiveShadow=false;mesh.castShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();mesh.userData.chunk=[cx,cz];mesh.userData.cxMid=cx*CH+CH*.5;mesh.userData.czMid=cz*CH+CH*.5;mesh.userData.isEdited=Boolean(data.hasEditPacket||isEditRebuild);mesh.userData.useFloatPos=Boolean(data.useFloatPos);mesh.userData.minSurfaceH=Number.isFinite(data.minSurfaceH)?data.minSurfaceH:-Infinity;mesh.userData.fromWorker=true;mesh.userData.noWater=!(data.waterPositions&&data.waterPositions.length);
  if(data.dirCounts)mesh.userData.dirCounts=data.dirCounts;
  const cMinY=hasWorkerBounds?data.minY:(geometry.boundingBox?geometry.boundingBox.min.y:MIN_Y);
  const cMaxY=hasWorkerBounds?data.maxY:(geometry.boundingBox?geometry.boundingBox.max.y:MAX);
@@ -5273,7 +5472,7 @@ function updateDebugInfo(now,force=false){
   [`State: ${stateTags.join(' ')} · Spd: ${playerMoveSpeed.toFixed(2)} · Vy: ${vy.toFixed(2)}`, ''],
   [`Biome: ${bioLbl}${bioRar?` (${bioRar})`:''} · T:${(hInfo.temp??0.5).toFixed(2)} M:${(hInfo.moisture??0.5).toFixed(2)}${hInfo.isRiver?' · River':''} · Y:${surfH}`, ''],
   [`Time: ${formatWorldTimeLabel(worldTimeOfDay)} · Cycle: ${settings.dayNightCycle!==false?'ON':'OFF'}${settings.realWorldTime?' (Real)':''}`, ''],
-  [`Seed: ${settings.terrainSeed??WORLD_SEED} · Mode: ${settings.terrainMode||'normal'} · Edits: ${edits.size.toLocaleString()} · Slot: ${selectedHotbarSlot+1}/9`, '']
+  [`Seed: ${settings.terrainSeed??WORLD_SEED} · Procedural 3D Biomes · Edits: ${edits.size.toLocaleString()} · Slot: ${selectedHotbarSlot+1}/9`, '']
  ];
  const tris=info.render.triangles||0;
  const linesR=[
@@ -7829,37 +8028,18 @@ function scheduleTerrainRebuild(repositionPlayer=false,delayMs=140){
   regenerateTerrainForConfig(repositionPlayer);
  },delayMs);
 }
-const terrainProfileGraphEl=document.getElementById('terrainProfileGraph');
 const terrainNoiseGraphEl=document.getElementById('terrainNoiseGraph');
 const terrainBiomeMapEl=document.getElementById('terrainBiomeMap');
 const terrainBiomeStatsEl=document.getElementById('terrainBiomeStats');
 const terrainGraphStatsEl=document.getElementById('terrainGraphStats');
-const terrainGraphs=(terrainProfileGraphEl||terrainNoiseGraphEl||terrainBiomeMapEl)
+const terrainGraphs=(terrainNoiseGraphEl||terrainBiomeMapEl)
  ?createTerrainGraphs({
-  profileCanvas:terrainProfileGraphEl,
   noiseCanvas:terrainNoiseGraphEl,
   biomeMapCanvas:terrainBiomeMapEl,
   biomeStatsEl:terrainBiomeStatsEl,
   statsEl:terrainGraphStatsEl,
-  pointLabelEl:document.getElementById('terrainPointLabel'),
-  pointXInput:document.getElementById('terrainPointX'),
-  pointYInput:document.getElementById('terrainPointY'),
-  addPointBtn:document.getElementById('terrainAddPointBtn'),
-  removePointBtn:document.getElementById('terrainRemovePointBtn'),
   getConfig:()=>buildTerrainConfigFromSettings(),
-  getSliceCenter:()=>({x:player.x,z:player.z}),
-  onProfileChange:(nextPts,committed)=>{
-   settings.terrainProfilePoints=sanitizeProfilePoints(nextPts);
-   const prevVer=getTerrainConfigVersion();
-   const nextCfg=setTerrainConfig(buildTerrainConfigFromSettings());
-   if(getTerrainConfigVersion()!==prevVer)broadcastTerrainConfigToWorkers(nextCfg);
-   if(committed){
-    saveSettings();
-    scheduleTerrainRebuild(false,40);
-   }else{
-    scheduleTerrainRebuild(false,180);
-   }
-  }
+  getSliceCenter:()=>({x:player.x,z:player.z})
  })
  :null;
 function refreshTerrainGraphs(){
@@ -7873,19 +8053,13 @@ function onTerrainParamInput(repositionPlayer=false,delayMs=140){
  refreshTerrainGraphs();
  scheduleTerrainRebuild(repositionPlayer,delayMs);
 }
-const terrainModeSelectEl=document.getElementById('terrainModeSelect');
-if(terrainModeSelectEl){
- terrainModeSelectEl.addEventListener('change',()=>{
+const terrainBiomeZoomSelectEl=document.getElementById('terrainBiomeZoomSelect');
+if(terrainBiomeZoomSelectEl){
+ terrainBiomeZoomSelectEl.addEventListener('change',()=>{
   audio.playUiClick();
-  const rawMode=terrainModeSelectEl.value;
-  const nextMode=rawMode==='classic'?'classic':rawMode==='perlin'?'perlin':'normal';
-  const changed=nextMode!==settings.terrainMode;
-  settings.terrainMode=nextMode;
-  if(nextMode==='normal')settings.terrainHeightmapEnabled=false;
-  else if(nextMode==='perlin')settings.terrainHeightmapEnabled=true;
-  setSwitchState('terrainHeightmapToggle',settings.terrainHeightmapEnabled===true);
+  const v=Number(terrainBiomeZoomSelectEl.value);
+  settings.terrainBiomeMapSpan=[1600,3400,5600].includes(v)?v:3400;
   saveSettings();
-  if(changed)regenerateTerrainForConfig(true);
   refreshTerrainGraphs();
  });
 }
@@ -7915,38 +8089,6 @@ if(terrainSeedRandBtnEl){
   refreshTerrainGraphs();
  });
 }
-document.querySelectorAll('.js-terrain-preset').forEach(btn=>{
- btn.addEventListener('click',()=>{
-  const key=btn.getAttribute('data-terrain-preset');
-  const preset=key&&PROFILE_PRESETS[key];
-  if(!preset)return;
-  audio.playUiClick();
-  settings.terrainMode='perlin';
-  settings.terrainHeightmapEnabled=true;
-  settings.terrainProfilePoints=preset.map(([x,y])=>[x,y]);
-  if(terrainModeSelectEl)terrainModeSelectEl.value='perlin';
-  setSwitchState('terrainHeightmapToggle',true);
-  saveSettings();
-  regenerateTerrainForConfig(false);
-  refreshTerrainGraphs();
- });
-});
-const terrainProfileResetBtnEl=document.getElementById('terrainProfileResetBtn');
-if(terrainProfileResetBtnEl){
- terrainProfileResetBtnEl.addEventListener('click',()=>{
-  audio.playUiClick();
-  settings.terrainProfilePoints=DEFAULT_HEIGHT_PROFILE.map(([x,y])=>[x,y]);
-  saveSettings();
-  regenerateTerrainForConfig(false);
-  refreshTerrainGraphs();
- });
-}
-bindSwitch('terrainHeightmapToggle',v=>{
- settings.terrainHeightmapEnabled=Boolean(v);
- saveSettings();
- regenerateTerrainForConfig(false);
- refreshTerrainGraphs();
-});
 bindSwitch('terrainCavesToggle',v=>{
  settings.terrainCavesEnabled=Boolean(v);
  saveSettings();
@@ -7965,12 +8107,6 @@ bindSwitch('terrainRiversToggle',v=>{
  regenerateTerrainForConfig(false);
  refreshTerrainGraphs();
 });
-bindSwitch('terrainPerlinToggle',v=>{
- settings.terrainPerlinEnabled=Boolean(v);
- saveSettings();
- regenerateTerrainForConfig(false);
- refreshTerrainGraphs();
-});
 const terrainCliffStyleSelectEl=document.getElementById('terrainCliffStyleSelect');
 if(terrainCliffStyleSelectEl){
  terrainCliffStyleSelectEl.addEventListener('change',()=>{
@@ -7981,13 +8117,6 @@ if(terrainCliffStyleSelectEl){
   refreshTerrainGraphs();
  });
 }
-bindSwitch('terrainSandBiomesToggle',v=>{
- settings.terrainSandBiomes=Boolean(v);
- saveSettings();
- regenerateTerrainForConfig(false);
- refreshTerrainGraphs();
-});
-bindRange('terrainSandCoverage','terrainSandCoverage','terrainSandCoverageVal','%',()=>onTerrainParamInput(false));
 bindSwitch('tileGridEnabledToggle',v=>{
  settings.tileGridEnabled=Boolean(v);
  miningUniforms.uTileGridEnabled.value=settings.tileGridEnabled?1:0;
@@ -8002,58 +8131,10 @@ bindRange('terrainLacunarity','terrainLacunarity','terrainLacunarityVal','',()=>
 bindRange('terrainPersistence','terrainPersistence','terrainPersistenceVal','',()=>onTerrainParamInput(false));
 bindRange('terrainAmplitude','terrainAmplitude','terrainAmplitudeVal','',()=>onTerrainParamInput(false));
 bindRange('terrainScale','terrainScale','terrainScaleVal','×',()=>onTerrainParamInput(false));
-const terrainCliffAngleEl=document.getElementById('terrainCliffAngle');
-const terrainCliffAngleInputEl=document.getElementById('terrainCliffAngleInput');
-const terrainMapRotationEl=document.getElementById('terrainMapRotation');
-const terrainMapRotationInputEl=document.getElementById('terrainMapRotationInput');
-bindRange('terrainCliffAngle','terrainCliffAngle','','°',v=>{
- if(terrainCliffAngleInputEl&&document.activeElement!==terrainCliffAngleInputEl)terrainCliffAngleInputEl.value=String(Math.round(v));
- onTerrainParamInput(false);
-});
-bindRange('terrainMapRotation','terrainMapRotation','','°',v=>{
- if(terrainMapRotationInputEl&&document.activeElement!==terrainMapRotationInputEl)terrainMapRotationInputEl.value=String(Math.round(v));
- onTerrainParamInput(false);
-});
-if(terrainCliffAngleInputEl){
- const applyAngleInput=(commit)=>{
-  const raw=Number(terrainCliffAngleInputEl.value);
-  if(!Number.isFinite(raw)){
-   if(commit)terrainCliffAngleInputEl.value=String(settings.terrainCliffAngle);
-   return;
-  }
-  const clamped=Math.max(1,Math.min(90,Math.round(raw)));
-  settings.terrainCliffAngle=clamped;
-  if(commit)terrainCliffAngleInputEl.value=String(clamped);
-  if(terrainCliffAngleEl){terrainCliffAngleEl.value=String(clamped);syncRangeFill(terrainCliffAngleEl);}
-  saveSettings();
-  onTerrainParamInput(false,commit?40:140);
- };
- terrainCliffAngleInputEl.addEventListener('input',()=>applyAngleInput(false));
- terrainCliffAngleInputEl.addEventListener('change',()=>applyAngleInput(true));
-}
-if(terrainMapRotationInputEl){
- const applyRotInput=(commit)=>{
-  const raw=Number(terrainMapRotationInputEl.value);
-  if(!Number.isFinite(raw)){
-   if(commit)terrainMapRotationInputEl.value=String(settings.terrainMapRotation);
-   return;
-  }
-  const wrapped=((Math.round(raw)%360)+360)%360;
-  const display=raw===360?360:wrapped;
-  settings.terrainMapRotation=display;
-  if(commit)terrainMapRotationInputEl.value=String(display);
-  if(terrainMapRotationEl){terrainMapRotationEl.value=String(display);syncRangeFill(terrainMapRotationEl);}
-  saveSettings();
-  onTerrainParamInput(false,commit?40:140);
- };
- terrainMapRotationInputEl.addEventListener('input',()=>applyRotInput(false));
- terrainMapRotationInputEl.addEventListener('change',()=>applyRotInput(true));
-}
-bindRange('terrainCliffSharpness','terrainCliffSharpness','terrainCliffSharpnessVal','',()=>onTerrainParamInput(false));
 bindRange('terrainWarpStrength','terrainWarpStrength','terrainWarpStrengthVal','',()=>onTerrainParamInput(false));
 bindRange('terrainMinHeight','terrainMinHeight','terrainMinHeightVal','',()=>{
- if(settings.terrainMaxHeight<settings.terrainMinHeight+8){
-  settings.terrainMaxHeight=Math.min(128,Math.max(6,settings.terrainMinHeight+8));
+ if(settings.terrainMaxHeight<settings.terrainMinHeight+24){
+  settings.terrainMaxHeight=Math.min(128,Math.max(32,settings.terrainMinHeight+24));
   const maxEl=document.getElementById('terrainMaxHeight'),maxOut=document.getElementById('terrainMaxHeightVal');
   if(maxEl){maxEl.value=String(settings.terrainMaxHeight);syncRangeFill(maxEl);}
   if(maxOut)maxOut.value=String(settings.terrainMaxHeight);
@@ -8061,8 +8142,8 @@ bindRange('terrainMinHeight','terrainMinHeight','terrainMinHeightVal','',()=>{
  onTerrainParamInput(false);
 });
 bindRange('terrainMaxHeight','terrainMaxHeight','terrainMaxHeightVal','',()=>{
- if(settings.terrainMaxHeight<settings.terrainMinHeight+8){
-  settings.terrainMaxHeight=Math.min(128,Math.max(6,settings.terrainMinHeight+8));
+ if(settings.terrainMaxHeight<settings.terrainMinHeight+24){
+  settings.terrainMaxHeight=Math.min(128,Math.max(32,settings.terrainMinHeight+24));
   const maxEl=document.getElementById('terrainMaxHeight'),maxOut=document.getElementById('terrainMaxHeightVal');
   if(maxEl){maxEl.value=String(settings.terrainMaxHeight);syncRangeFill(maxEl);}
   if(maxOut)maxOut.value=String(settings.terrainMaxHeight);
@@ -8155,13 +8236,9 @@ function syncAllSettingsToUi(){
   ['terrainPersistence','terrainPersistence','terrainPersistenceVal',''],
   ['terrainAmplitude','terrainAmplitude','terrainAmplitudeVal',''],
   ['terrainScale','terrainScale','terrainScaleVal','×'],
-  ['terrainCliffAngle','terrainCliffAngle','','°'],
-  ['terrainMapRotation','terrainMapRotation','','°'],
-  ['terrainCliffSharpness','terrainCliffSharpness','terrainCliffSharpnessVal',''],
   ['terrainWarpStrength','terrainWarpStrength','terrainWarpStrengthVal',''],
   ['terrainMinHeight','terrainMinHeight','terrainMinHeightVal',''],
   ['terrainMaxHeight','terrainMaxHeight','terrainMaxHeightVal',''],
-  ['terrainSandCoverage','terrainSandCoverage','terrainSandCoverageVal','%'],
   ['tileGridOpacity','tileGridOpacity','tileGridOpacityVal','%'],
   ['fogStartPercent','fogStartPercent','fogStartPercentVal','%'],
   ['fogDensity','fogDensity','fogDensityVal','%'],
@@ -8184,21 +8261,16 @@ function syncAllSettingsToUi(){
   if(el)el.value=String(settings[k]);
   if(o)o.value=k==='miningRange'?(Math.round(settings[k])+(Math.round(settings[k])===1?' block':' blocks')):formatSettingValue(k,Number(settings[k]),suf);
  }
- if(terrainModeSelectEl)terrainModeSelectEl.value=settings.terrainMode==='classic'?'classic':settings.terrainMode==='perlin'?'perlin':'normal';
  if(terrainCliffStyleSelectEl)terrainCliffStyleSelectEl.value=settings.terrainCliffStyle==='stone'?'stone':'dirt';
- setSwitchState('terrainHeightmapToggle',settings.terrainMode==='normal'?settings.terrainHeightmapEnabled===true:settings.terrainHeightmapEnabled!==false);
+ if(terrainBiomeZoomSelectEl)terrainBiomeZoomSelectEl.value=String([1600,3400,5600].includes(Number(settings.terrainBiomeMapSpan))?Number(settings.terrainBiomeMapSpan):3400);
  setSwitchState('terrainCavesToggle',settings.terrainCavesEnabled!==false);
  setSwitchState('terrainErosionToggle',settings.terrainErosionEnabled!==false);
  setSwitchState('terrainRiversToggle',settings.terrainRiversEnabled!==false);
- setSwitchState('terrainPerlinToggle',settings.terrainPerlinEnabled!==false);
- setSwitchState('terrainSandBiomesToggle',settings.terrainSandBiomes!==false);
  setSwitchState('tileGridEnabledToggle',settings.tileGridEnabled!==false);
  miningUniforms.uTileGridEnabled.value=settings.tileGridEnabled===false?0:1;
  miningUniforms.uTileGridOpacity.value=Math.max(0,Math.min(0.4,(Number.isFinite(Number(settings.tileGridOpacity))?Number(settings.tileGridOpacity):14)/100));
- miningUniforms.uSeaLevel.value=settings.terrainMode==='classic'?64:0;
+ miningUniforms.uSeaLevel.value=0;
  if(terrainSeedInputEl)terrainSeedInputEl.value=String(settings.terrainSeed??DEFAULT_TERRAIN_CONFIG.seed);
- if(terrainCliffAngleInputEl)terrainCliffAngleInputEl.value=String(Math.round(settings.terrainCliffAngle??88));
- if(terrainMapRotationInputEl)terrainMapRotationInputEl.value=String(Math.round(settings.terrainMapRotation??0));
  if(terrainGraphs&&activeSettingsTab==='developer')terrainGraphs.render();
  if(fogColorModeSelectEl)fogColorModeSelectEl.value=['auto','warm','cool','crisp'].includes(settings.fogColorMode)?settings.fogColorMode:'auto';
  if(shadowColorTintSelectEl)shadowColorTintSelectEl.value=['cool','neutral','warm'].includes(settings.shadowColorTint)?settings.shadowColorTint:'cool';

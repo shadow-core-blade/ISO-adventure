@@ -216,4 +216,38 @@ test('Binary Greedy 4.0 outline span merger coalesces collinear edges across gap
   assert.equal(area32, 64);
 });
 
+test('Binary Greedy 4.0 surfaceCodes keeps biome boundaries separated while merging identical strips', () => {
+  const ws = createHeightmapGreedyWorkspace(CH_SIZE);
+  const stride = ws.stride;
+  const surfaceCodes = new Uint8Array(stride * stride);
+  ws.heights.fill(64);
+  for (let x = -1; x <= CH_SIZE; x++) {
+    for (let z = -1; z <= CH_SIZE; z++) {
+      surfaceCodes[(x + 1) * stride + (z + 1)] = x < 8 ? 3 : 19;
+    }
+  }
+  const quads: Array<{ w: number; d: number; sc: number }> = [];
+  const st = meshHeightmapBinaryGreedy4(ws, {
+    disableAO: false,
+    halfOW: 0,
+    surfaceCodes,
+    onTopQuad: (_x: number, _z: number, w: number, d: number, _h: number, _a0: number, _a1: number, _a2: number, _a3: number, sc = 0) => {
+      quads.push({ w, d, sc });
+    },
+    onCliffSpan: () => {},
+    onOutlineSpan: () => {}
+  });
+  assert.equal(st.flatFastPath, false);
+  assert.equal(st.topQuads, 2);
+  assert.equal(quads.length, 2);
+  assert.deepEqual(
+    quads.map((q) => [q.w, q.d, q.sc]).sort((a, b) => a[2] - b[2]),
+    [
+      [8, 16, 3],
+      [8, 16, 19]
+    ]
+  );
+});
+
+
 

@@ -142,7 +142,7 @@ export function createHeightmapGreedyWorkspace(ch = CH_SIZE) {
     ch,
     stride,
     heights: new Int16Array(stride * stride),
-    topTable: createFlatBucketTable(ch, 512),
+    topTable: createFlatBucketTable(ch, 1024),
     cliffTable: createFlatBucketTable(ch, 512),
     outlineTable: createFlatBucketTable(ch, 256),
     // Single-pass directional cliff bitmasks computed simultaneously with AO
@@ -168,6 +168,7 @@ export function meshHeightmapBinaryGreedy4(ws, opts) {
   const {
     disableAO = false,
     halfOW = 0,
+    surfaceCodes = null,
     onTopQuad,
     onCliffSpan,
     onOutlineSpan
@@ -188,17 +189,32 @@ export function meshHeightmapBinaryGreedy4(ws, opts) {
     }
   }
   if (allFlat) {
-    onTopQuad(0, 0, CH, CH, hFirst, 1, 1, 1, 1);
-    return {
-      topQuads: 1,
-      cliffQuads: 0,
-      outlineSpans: 0,
-      flatFastPath: true,
-      naiveTopFaces: CH * CH,
-      naiveCliffFaces: 0,
-      minSurfaceH: hFirst,
-      maxSurfaceH: hFirst
-    };
+    const scFirst = surfaceCodes ? (surfaceCodes[H_STRIDE + 1] & 63) : 0;
+    let uniformMat = true;
+    if (surfaceCodes) {
+      for (let x = 0; x < CH && uniformMat; x++) {
+        const row = (x + 1) * H_STRIDE + 1;
+        for (let z = 0; z < CH; z++) {
+          if ((surfaceCodes[row + z] & 63) !== scFirst) {
+            uniformMat = false;
+            break;
+          }
+        }
+      }
+    }
+    if (uniformMat) {
+      onTopQuad(0, 0, CH, CH, hFirst, 1, 1, 1, 1, scFirst);
+      return {
+        topQuads: 1,
+        cliffQuads: 0,
+        outlineSpans: 0,
+        flatFastPath: true,
+        naiveTopFaces: CH * CH,
+        naiveCliffFaces: 0,
+        minSurfaceH: hFirst,
+        maxSurfaceH: hFirst
+      };
+    }
   }
 
   resetFlatBucketTable(ws.topTable);
@@ -254,29 +270,31 @@ export function meshHeightmapBinaryGreedy4(ws, opts) {
         k3 = calcAOLevel(nW, nN, nNW);
       }
 
+      const sc = surfaceCodes ? (surfaceCodes[row + zp] & 63) : 0;
       if (k0 === k1 && k1 === k2 && k2 === k3) {
-        const bucketKey = ((h + 512) << 2) | (k0 & 3);
+        const bucketKey = (((h + 512) << 8) | (sc << 2) | (k0 & 3));
         const rows = acquireBucketMask(ws.topTable, bucketKey);
         rows[x] = (rows[x] | bitZ) >>> 0;
       } else {
         onTopQuad(
           x, z, 1, 1, h,
-          AO_LEVELS[k0], AO_LEVELS[k1], AO_LEVELS[k2], AO_LEVELS[k3]
+          AO_LEVELS[k0], AO_LEVELS[k1], AO_LEVELS[k2], AO_LEVELS[k3], sc
         );
         topQuads++;
       }
     }
   }
 
-  // Extract maximal 2D rectangles per (height, uniformAO) bucket using binary greedy bit scans.
+  // Extract maximal 2D rectangles per (height, material, uniformAO) bucket using binary greedy bit scans.
   const topTbl = ws.topTable;
   for (let i = 0; i < topTbl.activeCount; i++) {
     const bucketKey = topTbl.activeKeys[i];
-    const h = (bucketKey >>> 2) - 512;
+    const h = (bucketKey >>> 8) - 512;
+    const sc = (bucketKey >>> 2) & 63;
     const aoF = AO_LEVELS[bucketKey & 3];
     const rows = topTbl.masks[i];
     topQuads += extractBinaryGreedyRects(rows, CH, (x, z, width, depth) => {
-      onTopQuad(x, z, width, depth, h, aoF, aoF, aoF, aoF);
+      onTopQuad(x, z, width, depth, h, aoF, aoF, aoF, aoF, sc);
     });
   }
 

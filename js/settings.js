@@ -1,5 +1,4 @@
 // Central game settings. Keep defaults here so every system reads one source of truth.
-import { DEFAULT_HEIGHT_PROFILE, sanitizeProfilePoints } from './perlin.js';
 
 const SETTINGS_STORAGE_KEY = 'iso_adventure_settings_v1';
 
@@ -47,31 +46,23 @@ export const DEFAULT_SETTINGS = {
   chunkSpeed: 20,
   renderDistance: 30,
   maxRenderDistance: 30,
-  terrainMode: 'normal',
   terrainSeed: 191943758,
-  terrainHeightmapEnabled: false,
-  terrainPerlinEnabled: true,
   terrainCavesEnabled: true,
   terrainErosionEnabled: true,
   terrainRiversEnabled: true,
   terrainOctaves: 4,
-  terrainFrequency: 0.011,
+  terrainFrequency: 0.0095,
   terrainLacunarity: 2.05,
   terrainPersistence: 0.48,
-  terrainAmplitude: 1.5,
+  terrainAmplitude: 1.0,
   terrainScale: 1.0,
-  terrainCliffAngle: 88,
-  terrainMapRotation: 0,
-  terrainCliffSharpness: 0.0,
-  terrainWarpStrength: 28,
+  terrainWarpStrength: 26,
   terrainMinHeight: -48,
   terrainMaxHeight: 96,
-  terrainSandBiomes: true,
-  terrainSandCoverage: 14,
   terrainCliffStyle: 'dirt',
+  terrainBiomeMapSpan: 3400,
   tileGridEnabled: true,
   tileGridOpacity: 14,
-  terrainProfilePoints: DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]),
   simulationDistance: 16,
   vsync: false,
   maxFps: 60,
@@ -401,7 +392,6 @@ export const settings = {
   ...DEFAULT_SETTINGS,
   inventorySlots: createStarterInventorySlots(),
   cursorCurvePoints: DEFAULT_SETTINGS.cursorCurvePoints.map(p => ({ ...p })),
-  terrainProfilePoints: DEFAULT_SETTINGS.terrainProfilePoints.map(([x, y]) => [x, y]),
   keybinds: { ...DEFAULT_KEYBINDS },
   controllerBinds: { ...DEFAULT_CONTROLLER_BINDS }
 };
@@ -450,10 +440,6 @@ export function loadSettings() {
       }
       if (k === 'cursorCurvePoints') {
         settings.cursorCurvePoints = sanitizeCurvePoints(parsed.cursorCurvePoints);
-        continue;
-      }
-      if (k === 'terrainProfilePoints') {
-        settings.terrainProfilePoints = sanitizeProfilePoints(parsed.terrainProfilePoints);
         continue;
       }
       if (k === 'inventorySlots') {
@@ -757,176 +743,50 @@ export function loadSettings() {
     settings.shadowBias = Math.max(0, Math.min(100, Math.round(Number(settings.shadowBias) ?? 50)));
     settings.shadowSunAngle = Math.max(-90, Math.min(90, Math.round(Number(settings.shadowSunAngle) || 0)));
     if (!['cool', 'neutral', 'warm'].includes(settings.shadowColorTint)) settings.shadowColorTint = 'cool';
-    if (!parsed.settingsVersion || parsed.settingsVersion < 29) {
-      settings.terrainMode = parsed.terrainMode === 'classic' ? 'classic' : 'perlin';
+    if (!parsed.settingsVersion || parsed.settingsVersion < 43) {
       settings.terrainSeed = Number.isFinite(Number(parsed.terrainSeed)) ? (Math.round(Number(parsed.terrainSeed)) | 0) : 191943758;
-      settings.terrainOctaves = Number.isFinite(Number(parsed.terrainOctaves)) ? Math.max(1, Math.min(6, Math.round(Number(parsed.terrainOctaves)))) : 4;
-      settings.terrainFrequency = Number.isFinite(Number(parsed.terrainFrequency)) ? Math.max(0.005, Math.min(0.06, Number(parsed.terrainFrequency))) : 0.018;
-      settings.terrainAmplitude = Number.isFinite(Number(parsed.terrainAmplitude)) ? Math.max(0, Math.min(24, Math.round(Number(parsed.terrainAmplitude)))) : 6;
-      settings.terrainScale = Number.isFinite(Number(parsed.terrainScale)) ? Math.max(0.25, Math.min(4.0, Math.round(Number(parsed.terrainScale) * 100) / 100)) : 1.0;
-      settings.terrainMinHeight = Number.isFinite(Number(parsed.terrainMinHeight)) ? Math.max(-64, Math.min(0, Math.round(Number(parsed.terrainMinHeight)))) : -32;
-      settings.terrainMaxHeight = Number.isFinite(Number(parsed.terrainMaxHeight)) ? Math.max(20, Math.min(128, Math.round(Number(parsed.terrainMaxHeight)))) : 96;
-      settings.settingsVersion = 29;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 30) {
-      settings.terrainFrequency = 0.022;
-      settings.terrainAmplitude = 2;
-      settings.terrainMinHeight = -4;
-      settings.terrainMaxHeight = 10;
-      settings.settingsVersion = 30;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 31) {
-      settings.terrainAmplitude = 1;
-      settings.terrainLacunarity = 2.0;
-      settings.terrainPersistence = 0.5;
-      settings.terrainCliffSharpness = 0.16;
-      settings.terrainWarpStrength = 18;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 31;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 32) {
-      delete settings.terrainSandCoverage;
-      settings.settingsVersion = 32;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 33) {
-      settings.terrainFrequency = 0.042;
-      settings.terrainAmplitude = 8;
-      settings.terrainCliffSharpness = 0.0;
-      settings.terrainWarpStrength = 6;
-      settings.terrainMinHeight = -8;
-      settings.terrainMaxHeight = 16;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 33;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 34) {
-      settings.terrainAmplitude = 6.5;
-      settings.terrainCliffAngle = 80;
-      settings.terrainMapRotation = 0;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 34;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 35) {
-      settings.terrainCliffAngle = 80;
-      settings.settingsVersion = 35;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 36) {
-      settings.terrainFrequency = 0.034;
-      settings.terrainPersistence = 0.48;
-      settings.terrainAmplitude = 3.0;
-      settings.terrainCliffAngle = 88;
-      settings.terrainMinHeight = -10;
-      settings.terrainMaxHeight = 16;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 36;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 37) {
-      settings.terrainAmplitude = 4.0;
-      settings.terrainMinHeight = -16;
-      settings.terrainMaxHeight = 32;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 37;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 38) {
-      settings.terrainHeightmapEnabled = parsed.terrainHeightmapEnabled !== false;
-      settings.terrainPerlinEnabled = parsed.terrainPerlinEnabled !== false;
-      settings.terrainOctaves = 3;
-      settings.terrainFrequency = 0.026;
-      settings.terrainPersistence = 0.42;
-      settings.terrainAmplitude = 3.5;
-      settings.terrainWarpStrength = 10;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 38;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 39) {
-      settings.terrainWarpStrength = 10;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 39;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 40) {
-      settings.terrainOctaves = 2;
-      settings.terrainFrequency = 0.022;
-      settings.terrainPersistence = 0.36;
-      settings.terrainAmplitude = 1.5;
-      settings.terrainCliffAngle = 76;
-      settings.terrainWarpStrength = 10;
-      settings.terrainSandBiomes = true;
-      settings.terrainSandCoverage = 28;
-      settings.terrainCliffStyle = 'dirt';
-      settings.tileGridEnabled = true;
-      settings.tileGridOpacity = 14;
-      settings.outlineWidth = 0.04;
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 40;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 41) {
-      settings.terrainOctaves = 2;
-      settings.terrainFrequency = 0.020;
-      settings.terrainPersistence = 0.34;
-      settings.terrainAmplitude = 1.5;
-      settings.terrainCliffAngle = 88;
-      settings.terrainWarpStrength = 10;
-      settings.terrainSandBiomes = true;
-      settings.terrainSandCoverage = 14;
-      settings.terrainCliffStyle = 'dirt';
-      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
-      settings.settingsVersion = 41;
-      saveSettings();
-    }
-    if (!parsed.settingsVersion || parsed.settingsVersion < 42) {
-      settings.terrainMode = 'normal';
-      settings.terrainHeightmapEnabled = false;
       settings.terrainCavesEnabled = true;
       settings.terrainErosionEnabled = true;
       settings.terrainRiversEnabled = true;
       settings.terrainOctaves = 4;
-      settings.terrainFrequency = 0.011;
+      settings.terrainFrequency = 0.0095;
       settings.terrainLacunarity = 2.05;
       settings.terrainPersistence = 0.48;
-      settings.terrainWarpStrength = 28;
+      settings.terrainAmplitude = 1.0;
+      settings.terrainScale = 1.0;
+      settings.terrainWarpStrength = 26;
       settings.terrainMinHeight = -48;
       settings.terrainMaxHeight = 96;
-      settings.settingsVersion = 42;
+      settings.terrainBiomeMapSpan = 3400;
+      delete settings.terrainMode;
+      delete settings.terrainHeightmapEnabled;
+      delete settings.terrainPerlinEnabled;
+      delete settings.terrainProfilePoints;
+      delete settings.terrainCliffAngle;
+      delete settings.terrainMapRotation;
+      delete settings.terrainCliffSharpness;
+      delete settings.terrainSandBiomes;
+      delete settings.terrainSandCoverage;
+      settings.settingsVersion = 43;
       saveSettings();
     }
-    settings.terrainMode = settings.terrainMode === 'classic' ? 'classic' : settings.terrainMode === 'perlin' ? 'perlin' : 'normal';
     settings.terrainSeed = Number.isFinite(Number(settings.terrainSeed)) ? (Math.round(Number(settings.terrainSeed)) | 0) : 191943758;
-    settings.terrainHeightmapEnabled = settings.terrainMode === 'normal'
-      ? settings.terrainHeightmapEnabled === true
-      : settings.terrainHeightmapEnabled !== false;
-    settings.terrainPerlinEnabled = settings.terrainPerlinEnabled !== false;
     settings.terrainCavesEnabled = settings.terrainCavesEnabled !== false;
     settings.terrainErosionEnabled = settings.terrainErosionEnabled !== false;
     settings.terrainRiversEnabled = settings.terrainRiversEnabled !== false;
     settings.terrainOctaves = Math.max(1, Math.min(6, Math.round(Number(settings.terrainOctaves) || 4)));
-    settings.terrainFrequency = Math.max(0.005, Math.min(0.06, Math.round((Number(settings.terrainFrequency) || 0.011) * 1000) / 1000));
+    settings.terrainFrequency = Math.max(0.004, Math.min(0.05, Math.round((Number(settings.terrainFrequency) || 0.0095) * 10000) / 10000));
     settings.terrainLacunarity = Math.max(1.2, Math.min(3.5, Math.round((Number(settings.terrainLacunarity) || 2.05) * 100) / 100));
     settings.terrainPersistence = Math.max(0.2, Math.min(0.85, Math.round((Number(settings.terrainPersistence) || 0.48) * 100) / 100));
-    settings.terrainAmplitude = Math.max(0, Math.min(16, Math.round((Number.isFinite(Number(settings.terrainAmplitude)) ? Number(settings.terrainAmplitude) : 1.5) * 2) / 2));
+    settings.terrainAmplitude = Math.max(0.25, Math.min(3.0, Math.round((Number.isFinite(Number(settings.terrainAmplitude)) ? Number(settings.terrainAmplitude) : 1.0) * 10) / 10));
     settings.terrainScale = Math.max(0.25, Math.min(4.0, Math.round((Number(settings.terrainScale) || 1.0) * 100) / 100));
-    settings.terrainCliffAngle = Math.max(1, Math.min(90, Math.round(Number.isFinite(Number(settings.terrainCliffAngle)) ? Number(settings.terrainCliffAngle) : 88)));
-    settings.terrainMapRotation = ((Math.round(Number.isFinite(Number(settings.terrainMapRotation)) ? Number(settings.terrainMapRotation) : 0) % 360) + 360) % 360;
-    settings.terrainCliffSharpness = Math.max(0, Math.min(0.45, Math.round((Number.isFinite(Number(settings.terrainCliffSharpness)) ? Number(settings.terrainCliffSharpness) : 0) * 100) / 100));
-    settings.terrainWarpStrength = Math.max(0, Math.min(64, Math.round(Number.isFinite(Number(settings.terrainWarpStrength)) ? Number(settings.terrainWarpStrength) : 28)));
-    settings.terrainMinHeight = Math.max(-64, Math.min(-8, Math.round(Number(settings.terrainMinHeight) ?? -48)));
-    settings.terrainMaxHeight = Math.max(Math.max(settings.terrainMinHeight + 16, 24), Math.min(128, Math.round(Number(settings.terrainMaxHeight) ?? 96)));
-    settings.terrainSandBiomes = settings.terrainSandBiomes !== false;
-    settings.terrainSandCoverage = Math.max(0, Math.min(65, Math.round(Number.isFinite(Number(settings.terrainSandCoverage)) ? Number(settings.terrainSandCoverage) : 14)));
+    settings.terrainWarpStrength = Math.max(0, Math.min(64, Math.round(Number.isFinite(Number(settings.terrainWarpStrength)) ? Number(settings.terrainWarpStrength) : 26)));
+    settings.terrainMinHeight = Math.max(-64, Math.min(-12, Math.round(Number(settings.terrainMinHeight) ?? -48)));
+    settings.terrainMaxHeight = Math.max(Math.max(settings.terrainMinHeight + 24, 32), Math.min(128, Math.round(Number(settings.terrainMaxHeight) ?? 96)));
     settings.terrainCliffStyle = settings.terrainCliffStyle === 'stone' ? 'stone' : 'dirt';
+    settings.terrainBiomeMapSpan = [1600, 3400, 5600].includes(Number(settings.terrainBiomeMapSpan)) ? Number(settings.terrainBiomeMapSpan) : 3400;
     settings.tileGridEnabled = settings.tileGridEnabled !== false;
     settings.tileGridOpacity = Math.max(0, Math.min(40, Math.round(Number.isFinite(Number(settings.tileGridOpacity)) ? Number(settings.tileGridOpacity) : 14)));
-    settings.terrainProfilePoints = sanitizeProfilePoints(settings.terrainProfilePoints);
     if (settings.shaderQuality !== 'standard' && settings.shaderQuality !== 'high' && settings.shaderQuality !== 'ultra') {
       settings.shaderQuality = 'standard';
     }
@@ -972,7 +832,6 @@ export function resetSettings() {
   Object.assign(settings, DEFAULT_SETTINGS);
   settings.inventorySlots = createStarterInventorySlots();
   settings.cursorCurvePoints = DEFAULT_SETTINGS.cursorCurvePoints.map(p => ({ ...p }));
-  settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
   settings.touchLayout = {};
   settings.keybinds = { ...DEFAULT_KEYBINDS };
   settings.controllerBinds = { ...DEFAULT_CONTROLLER_BINDS };

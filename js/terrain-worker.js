@@ -83,6 +83,7 @@ const heights=new Int16Array(H_STRIDE*H_STRIDE);
 const biomes=new Uint8Array(H_STRIDE*H_STRIDE);
 const biomeIdGrid=new Uint8Array(H_STRIDE*H_STRIDE);
 const surfGrid=new Uint8Array(H_STRIDE*H_STRIDE);
+const mtnMaskGrid=new Float32Array(H_STRIDE*H_STRIDE);
 const sandGrid=new Uint8Array(H_STRIDE*H_STRIDE);
 const wTopGrid=new Int16Array(H_STRIDE*H_STRIDE);
 const wBaseGrid=new Int16Array(H_STRIDE*H_STRIDE);
@@ -111,6 +112,20 @@ function pushBlockTuple(x,y,z,t){
 // Reusable Maps/Sets for edited/voxel chunk builds (zero per-job container allocation)
 const editMap=new Map();
 const propMap=new Map();
+const propHaloSet=new Set();
+let propBuf=new Int32Array(512*4);
+let propLen=0;
+function pushPropTuple(x,y,z,t){
+ if(propLen+4>propBuf.length){
+  const next=new Int32Array(propBuf.length*2);
+  next.set(propBuf);
+  propBuf=next;
+ }
+ propBuf[propLen++]=x;
+ propBuf[propLen++]=y;
+ propBuf[propLen++]=z;
+ propBuf[propLen++]=t;
+}
 const colEditTops=new Map();
 const colHasEdits=new Set();
 const editTopsLocal=new Map();
@@ -410,20 +425,222 @@ function fillChunkHydrology(x0,z0,wsHeights){
    sandGrid[i]=info.isSand?1:0;
    biomeIdGrid[i]=info.biomeId??BIOME_ID.PLAIN;
    surfGrid[i]=info.surfaceCode??(info.isSand?SAND_CODE:GRASS_CODE);
+   mtnMaskGrid[i]=info.mtnMask||0;
   }
  }
 }
 
-function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
+function emitBoxScaled(bx0,by0,bz0,bx1,by1,bz1,cr,cg,cb,sl){
+ for(let fi=0;fi<6;fi++){
+  const n=FACE_DIRS[fi],fv=FACE_VERTS[fi];
+  const nx=n[0],ny=n[1],nz=n[2];
+  const shade=ny===1?1.0:ny===-1?0.65:nx!==0?0.78:0.90;
+  emitQuadPacked(
+   fv[0][0]?bx1:bx0,fv[0][1]?by1:by0,fv[0][2]?bz1:bz0,
+   fv[1][0]?bx1:bx0,fv[1][1]?by1:by0,fv[1][2]?bz1:bz0,
+   fv[2][0]?bx1:bx0,fv[2][1]?by1:by0,fv[2][2]?bz1:bz0,
+   fv[3][0]?bx1:bx0,fv[3][1]?by1:by0,fv[3][2]?bz1:bz0,
+   nx,ny,nz,cr*shade,cg*shade,cb*shade,1,1,1,1,sl
+  );
+ }
+}
+
+function emitChunkBiomePropsFast(cx,cz,x0,z0,halfOW,disableAO){
+ if(propLen===0)return{quads:0,naive:0};
+ const wsHeights=greedyWS.heights;
+ const isPropGroundOpaque=(wx,wy,wz)=>{
+  const lx=wx-x0,lz=wz-z0;
+  if(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH){
+   if(wy<=wsHeights[(lx+1)*H_STRIDE+(lz+1)])return true;
+  }
+  const vk=voxelKey(wx,wy,wz);
+  const pv=propMap.get(vk);
+  if(pv!==undefined)return !isNonSolidCode(pv);
+  return propHaloSet.has(vk);
+ };
+ const propAOLvl=(bx,by,bz,ax,ay,az,bx2,by2,bz2)=>{
+  if(disableAO)return 3;
+  const s1=isPropGroundOpaque(bx+ax,by+ay,bz+az)?1:0;
+  const s2=isPropGroundOpaque(bx+bx2,by+by2,bz+bz2)?1:0;
+  const cr=isPropGroundOpaque(bx+ax+bx2,by+ay+by2,bz+az+bz2)?1:0;
+  return calcAOLevel(s1,s2,cr);
+ };
+
+ let pQuads=0,pNaive=0;
+ if(halfOW>0)localColTop.fill(-32768);
+ const fvTop=FACE_VERTS[2];
+ for(let i=0;i<propLen;i+=4){
+  const x=propBuf[i],y=propBuf[i+1],z=propBuf[i+2],t=propBuf[i+3];
+  if(isFlowerCode(t)){
+   emitBoxScaled(x+0.44,y,z+0.44,x+0.56,y+0.34,z+0.56,0.06,0.26,0.04,0.96);
+   emitBoxScaled(x+0.30,y+0.30,z+0.30,x+0.70,y+0.54,z+0.70,TYPE_R[t],TYPE_G[t],TYPE_B[t],1.0);
+   pQuads+=12;pNaive+=12;
+   continue;
+  }
+  if(halfOW>0){
+   const ci=(x-x0)*CH+(z-z0);
+   if(y>localColTop[ci])localColTop[ci]=y;
+  }
+  if(isPropGroundOpaque(x,y+1,z))continue;
+  pNaive++;
+  const ny=y+1;
+  const k0=propAOLvl(x,ny,z,-1,0,0,0,0,1);
+  const k1=propAOLvl(x,ny,z,1,0,0,0,0,1);
+  const k2=propAOLvl(x,ny,z,1,0,0,0,0,-1);
+  const k3=propAOLvl(x,ny,z,-1,0,0,0,0,-1);
+  if(k0===k1&&k1===k2&&k2===k3){
+   const bKey=(((((y-MIN_Y)&255)<<6)|(t&63))<<2|(k0&3))*256+255;
+   addHorizGreedyCell(editedMerger,bKey,x-x0,z-z0);
+  }else{
+   const topR=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.46:TYPE_R[t];
+   const topG=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.24:TYPE_G[t];
+   const topB=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.08:TYPE_B[t];
+   emitQuadPacked(
+    x+fvTop[0][0],y+fvTop[0][1],z+fvTop[0][2],
+    x+fvTop[1][0],y+fvTop[1][1],z+fvTop[1][2],
+    x+fvTop[2][0],y+fvTop[2][1],z+fvTop[2][2],
+    x+fvTop[3][0],y+fvTop[3][1],z+fvTop[3][2],
+    0,1,0,topR,topG,topB,
+    aoLevelToFloat(k0),aoLevelToFloat(k1),aoLevelToFloat(k2),aoLevelToFloat(k3),1
+   );
+   pQuads++;
+  }
+ }
+ pQuads+=flushHorizGreedyBuckets(editedMerger,(bKey,lx,lz,w,d)=>{
+  const high=Math.floor(bKey/256);
+  const aoF=aoLevelToFloat(high&3);
+  const t=(high>>>2)&63;
+  const y=((high>>>8)&255)+MIN_Y;
+  const topR=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.46:TYPE_R[t];
+  const topG=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.24:TYPE_G[t];
+  const topB=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.08:TYPE_B[t];
+  const wx0=x0+lx,wx1=wx0+w,wz0=z0+lz,wz1=wz0+d,wy=y+1;
+  emitQuadPacked(wx0,wy,wz1,wx1,wy,wz1,wx1,wy,wz0,wx0,wy,wz0,0,1,0,topR,topG,topB,aoF,aoF,aoF,aoF,1);
+ });
+
+ for(let fi=0;fi<6;fi++){
+  if(fi===2)continue;
+  const n=FACE_DIRS[fi],fv=FACE_VERTS[fi];
+  const nx=n[0],ny=n[1],nz=n[2];
+  const v0=fv[0];
+  const ux=fv[1][0]-v0[0],uy=fv[1][1]-v0[1],uz=fv[1][2]-v0[2];
+  const vx=fv[3][0]-v0[0],vy=fv[3][1]-v0[1],vz=fv[3][2]-v0[2];
+  const ua=ux!==0?0:uy!==0?1:2;
+  const va=vx!==0?0:vy!==0?1:2;
+  const us=ua===0?ux:ua===1?uy:uz;
+  const vs=va===0?vx:va===1?vy:vz;
+  const du0x=ua===0?-us:0,du0y=ua===1?-us:0,du0z=ua===2?-us:0;
+  const du1x=ua===0?us:0,du1y=ua===1?us:0,du1z=ua===2?us:0;
+  const dv0x=va===0?-vs:0,dv0y=va===1?-vs:0,dv0z=va===2?-vs:0;
+  const dv1x=va===0?vs:0,dv1y=va===1?vs:0,dv1z=va===2?vs:0;
+  const shade=ny===1?1.0:ny===-1?0.65:nx!==0?0.78:0.90;
+
+  for(let i=0;i<propLen;i+=4){
+   const x=propBuf[i],y=propBuf[i+1],z=propBuf[i+2],t=propBuf[i+3];
+   if(isNonSolidCode(t))continue;
+   const ax=x+nx,ay=y+ny,az=z+nz;
+   if(isPropGroundOpaque(ax,ay,az))continue;
+   pNaive++;
+   const k0=propAOLvl(ax,ay,az,du0x,du0y,du0z,dv0x,dv0y,dv0z);
+   const k1=propAOLvl(ax,ay,az,du1x,du1y,du1z,dv0x,dv0y,dv0z);
+   const k2=propAOLvl(ax,ay,az,du1x,du1y,du1z,dv1x,dv1y,dv1z);
+   const k3=propAOLvl(ax,ay,az,du0x,du0y,du0z,dv1x,dv1y,dv1z);
+   if(k0===k1&&k1===k2&&k2===k3){
+    if(fi===3){
+     const bKey=(((((y-MIN_Y)&255)<<6)|(t&63))<<2|(k0&3))*256+255;
+     addHorizGreedyCell(editedMerger,bKey,x-x0,z-z0);
+    }else{
+     const plane=(fi===0||fi===1)?(x-x0):(z-z0);
+     const horizBit=(fi===0||fi===1)?(z-z0):(x-x0);
+     const sigKey=((((((plane&15)<<6)|(t&63))<<2)|(k0&3))<<8)|255;
+     addVertGreedyCell(editedMerger,sigKey,y,horizBit);
+    }
+    continue;
+   }
+   emitQuadPacked(
+    x+fv[0][0],y+fv[0][1],z+fv[0][2],
+    x+fv[1][0],y+fv[1][1],z+fv[1][2],
+    x+fv[2][0],y+fv[2][1],z+fv[2][2],
+    x+fv[3][0],y+fv[3][1],z+fv[3][2],
+    nx,ny,nz,TYPE_R[t]*shade,TYPE_G[t]*shade,TYPE_B[t]*shade,
+    aoLevelToFloat(k0),aoLevelToFloat(k1),aoLevelToFloat(k2),aoLevelToFloat(k3),1
+   );
+   pQuads++;
+  }
+
+  if(fi===3){
+   pQuads+=flushHorizGreedyBuckets(editedMerger,(bKey,lx,lz,w,d)=>{
+    const high=Math.floor(bKey/256);
+    const aoF=aoLevelToFloat(high&3);
+    const t=(high>>>2)&63;
+    const y=((high>>>8)&255)+MIN_Y;
+    const wx0=x0+lx,wx1=wx0+w,wz0=z0+lz,wz1=wz0+d;
+    emitQuadPacked(wx0,y,wz0,wx1,y,wz0,wx1,y,wz1,wx0,y,wz1,0,-1,0,TYPE_R[t]*0.65,TYPE_G[t]*0.65,TYPE_B[t]*0.65,aoF,aoF,aoF,aoF,1);
+   });
+  }else{
+   pQuads+=flushVertGreedyBuckets(editedMerger,(sigKey,hStart,startY,hLen,hY)=>{
+    const aoF=aoLevelToFloat((sigKey>>>8)&3);
+    const t=(sigKey>>>10)&63;
+    const plane=(sigKey>>>16)&15;
+    const cr=TYPE_R[t]*shade,cg=TYPE_G[t]*shade,cb=TYPE_B[t]*shade;
+    const y0=startY,y1=startY+hY;
+    if(fi===0){
+     const wx=x0+plane+1,wz0=z0+hStart,wz1=wz0+hLen;
+     emitQuadPacked(wx,y0,wz0,wx,y1,wz0,wx,y1,wz1,wx,y0,wz1,1,0,0,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+    }else if(fi===1){
+     const wx=x0+plane,wz0=z0+hStart,wz1=wz0+hLen;
+     emitQuadPacked(wx,y0,wz1,wx,y1,wz1,wx,y1,wz0,wx,y0,wz0,-1,0,0,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+    }else if(fi===4){
+     const wz=z0+plane+1,wx0=x0+hStart,wx1=wx0+hLen;
+     emitQuadPacked(wx1,y0,wz,wx1,y1,wz,wx0,y1,wz,wx0,y0,wz,0,0,1,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+    }else{
+     const wz=z0+plane,wx0=x0+hStart,wx1=wx0+hLen;
+     emitQuadPacked(wx0,y0,wz,wx0,y1,wz,wx1,y1,wz,wx1,y0,wz,0,0,-1,cr,cg,cb,aoF,aoF,aoF,aoF,1);
+    }
+   });
+  }
+ }
+
+ if(halfOW>0){
+  const propTopLookup=(wx,wz)=>{
+   const lx=wx-x0,lz=wz-z0;
+   if(lx>=0&&lx<CH&&lz>=0&&lz<CH){
+    const pt=localColTop[lx*CH+lz];
+    if(pt!==-32768)return pt;
+   }
+   const gh=(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH)?wsHeights[(lx+1)*H_STRIDE+(lz+1)]:MIN_Y;
+   return gh;
+  };
+  for(let i=0;i<propLen;i+=4){
+   if(isNonSolidCode(propBuf[i+3]))continue;
+   const wx=propBuf[i],wy=propBuf[i+1],wz=propBuf[i+2];
+   const lx=wx-x0,lz=wz-z0;
+   if(localColTop[lx*CH+lz]!==wy)continue;
+   if(wy>propTopLookup(wx+1,wz)&&!isPropGroundOpaque(wx+1,wy,wz))addOutlineEdgeCell(editedOutlineMerger,0,wy,255,lx,lz);
+   if(wy>propTopLookup(wx-1,wz)&&!isPropGroundOpaque(wx-1,wy,wz))addOutlineEdgeCell(editedOutlineMerger,1,wy,255,lx,lz);
+   if(wy>propTopLookup(wx,wz+1)&&!isPropGroundOpaque(wx,wy,wz+1))addOutlineEdgeCell(editedOutlineMerger,2,wy,255,lz,lx);
+   if(wy>propTopLookup(wx,wz-1)&&!isPropGroundOpaque(wx,wy,wz-1))addOutlineEdgeCell(editedOutlineMerger,3,wy,255,lz,lx);
+  }
+  flushOutlineEdgeSpans(editedOutlineMerger,(dir,a,b,len,wy,slByte)=>{
+   const y=wy+1.004;
+   if(dir===0)emitEdgeXSpan(x0+a+1,z0+b,z0+b+len,y,halfOW,slByte);
+   else if(dir===1)emitEdgeXSpan(x0+a,z0+b,z0+b+len,y,halfOW,slByte);
+   else if(dir===2)emitEdgeZSpan(x0+b,x0+b+len,z0+a+1,y,halfOW,slByte);
+   else emitEdgeZSpan(x0+b,x0+b+len,z0+a,y,halfOW,slByte);
+  });
+ }
+ return{quads:pQuads,naive:pNaive};
+}
+
+function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO,skipHydrologyFill=false){
  const x0=cx*CH,z0=cz*CH;
  const wsHeights=greedyWS.heights;
  // Single hydrology pass populates heights, biome surfaces, underwater sand mask, and static water grid.
- fillChunkHydrology(x0,z0,wsHeights);
+ if(!skipHydrologyFill)fillChunkHydrology(x0,z0,wsHeights);
  vCount=0;iCount=0;eCount=0;chunkMinY=1e9;chunkMaxY=-1e9;
  dirICount.fill(0);
 
  const cfg=getTerrainConfig();
- const isNormal=cfg.mode==='normal';
  const useDirtCliff=cfg.cliffStyle!=='stone';
  const emitSideSpan=(dir,x,z,len,shade,lower,top,aoBL,aoBR,aoTL,aoTR)=>{
   const wx=x0+x,wz=z0+z;
@@ -461,7 +678,7 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
     return;
    }
    const sandCapLo=top+0.64;
-   if(isNormal&&bid===BIOME_ID.SAND){
+   if(bid===BIOME_ID.SAND){
     const ssTop=top-3;
     if(lower<ssTop)band(lower,ssTop,SR,SG,SB);
     const ssLo=lower>ssTop?lower:ssTop;
@@ -490,15 +707,15 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
    const underR=(sc===SNOW_CODE&&bid===BIOME_ID.MOUNTAIN)?ASR:DR;
    const underG=(sc===SNOW_CODE&&bid===BIOME_ID.MOUNTAIN)?ASG:DG;
    const underB=(sc===SNOW_CODE&&bid===BIOME_ID.MOUNTAIN)?ASB:DB;
-   if(useDirtCliff&&!(isNormal&&bid===BIOME_ID.MOUNTAIN)){
+   if(useDirtCliff&&bid!==BIOME_ID.MOUNTAIN){
     if(lower<lipLo)band(lower,lipLo,underR,underG,underB);
     band(Math.max(lower,lipLo),top+1,TYPE_R[sc],TYPE_G[sc],TYPE_B[sc]);
     return;
    }
    const stoneTop=top-3;
-   const deepR=isNormal&&bid===BIOME_ID.MOUNTAIN?ASR:SR;
-   const deepG=isNormal&&bid===BIOME_ID.MOUNTAIN?ASG:SG;
-   const deepB=isNormal&&bid===BIOME_ID.MOUNTAIN?ASB:SB;
+   const deepR=bid===BIOME_ID.MOUNTAIN?ASR:SR;
+   const deepG=bid===BIOME_ID.MOUNTAIN?ASG:SG;
+   const deepB=bid===BIOME_ID.MOUNTAIN?ASB:SB;
    if(lower<stoneTop)band(lower,stoneTop,deepR,deepG,deepB);
    const dirtStart=lower>stoneTop?lower:stoneTop;
    if(dirtStart<lipLo)band(dirtStart,lipLo,underR,underG,underB);
@@ -508,27 +725,15 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
   band(lower,top+1,TYPE_R[sc],TYPE_G[sc],TYPE_B[sc]);
  };
 
+ const TOP_SEAM_EPS=0.0015;
  const res=meshHeightmapBinaryGreedy4(greedyWS,{
   disableAO,
   halfOW,
-  onTopQuad:(x,z,width,depth,h,a0,a1,a2,a3)=>{
+  surfaceCodes:surfGrid,
+  onTopQuad:(x,z,width,depth,h,a0,a1,a2,a3,scArg)=>{
    const wx=x0+x,wz=z0+z,top=h+1;
-   const gi=(x+1)*H_STRIDE+z+1;
-   const sc=surfGrid[gi];
-   if(width>1||depth>1){
-    let mixed=false;
-    for(let dx=0;dx<width&&!mixed;dx++)for(let dz=0;dz<depth;dz++){
-     if(surfGrid[(x+dx+1)*H_STRIDE+(z+dz+1)]!==sc){mixed=true;break;}
-    }
-    if(mixed){
-     for(let dx=0;dx<width;dx++)for(let dz=0;dz<depth;dz++){
-      const cSc=surfGrid[(x+dx+1)*H_STRIDE+(z+dz+1)];
-      emitQuadPacked(wx+dx,top,wz+dz+1,wx+dx+1,top,wz+dz+1,wx+dx+1,top,wz+dz,wx+dx,top,wz+dz,0,1,0,TYPE_R[cSc],TYPE_G[cSc],TYPE_B[cSc],a0,a1,a2,a3,1);
-     }
-     return;
-    }
-   }
-   emitQuadPacked(wx,top,wz+depth,wx+width,top,wz+depth,wx+width,top,wz,wx,top,wz,0,1,0,TYPE_R[sc],TYPE_G[sc],TYPE_B[sc],a0,a1,a2,a3,1);
+   const sc=scArg||surfGrid[(x+1)*H_STRIDE+z+1];
+   emitQuadPacked(wx-TOP_SEAM_EPS,top,wz+depth+TOP_SEAM_EPS,wx+width+TOP_SEAM_EPS,top,wz+depth+TOP_SEAM_EPS,wx+width+TOP_SEAM_EPS,top,wz-TOP_SEAM_EPS,wx-TOP_SEAM_EPS,top,wz-TOP_SEAM_EPS,0,1,0,TYPE_R[sc],TYPE_G[sc],TYPE_B[sc],a0,a1,a2,a3,1);
   },
   onCliffSpan:(dir,x,z,len,lo,h,bL,bR,tL,tR)=>{
    const shade=dir<2?0.78:0.90;
@@ -542,8 +747,15 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
    else emitEdgeZSpan(x0+x,x0+x+len,z0+z,y,halfOW,255);
   }
  });
- lastGreedyQuads=res.topQuads+res.cliffQuads;
- lastNaiveFaces=res.naiveTopFaces+res.naiveCliffFaces;
+ let totalGreedyQuads=res.topQuads+res.cliffQuads;
+ let totalNaiveFaces=res.naiveTopFaces+res.naiveCliffFaces;
+ if(propLen>0){
+  const propStats=emitChunkBiomePropsFast(cx,cz,x0,z0,halfOW,disableAO);
+  totalGreedyQuads+=propStats.quads;
+  totalNaiveFaces+=propStats.naive;
+ }
+ lastGreedyQuads=totalGreedyQuads;
+ lastNaiveFaces=totalNaiveFaces;
  lastMinSurfaceH=Number.isFinite(res.minSurfaceH)?res.minSurfaceH:MIN_Y;
  buildStaticWaterGeometry(cx,cz,wsHeights,false,null);
 }
@@ -560,17 +772,21 @@ const FACE_VERTS=[
  [[0,0,0],[0,1,0],[1,1,0],[1,0,0]]
 ];
 
-function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollectedProps=false){
+function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollectedProps=false,skipHydrologyFill=false){
  const x0=cx*CH,z0=cz*CH;
  vCount=0;iCount=0;eCount=0;chunkMinY=1e9;chunkMaxY=-1e9;blocksLen=0;
  dirICount.fill(0);
- fillChunkHydrology(x0,z0,heights);
+ if(skipHydrologyFill){
+  heights.set(greedyWS.heights);
+ }else{
+  fillChunkHydrology(x0,z0,heights);
+ }
  for(let i=0;i<biomes.length;i++)biomes[i]=sandGrid[i];
  const cfg=getTerrainConfig();
- const isNormal=cfg.mode==='normal';
- const cavesOn=isNormal&&cfg.cavesEnabled!==false;
+ const cavesOn=cfg.cavesEnabled!==false;
+ const hasEditPacket=Boolean(editPacket&&editPacket.length>0);
  editMap.clear();
- if(!preCollectedProps)propMap.clear();
+ if(!preCollectedProps){propMap.clear();propHaloSet.clear();propLen=0;}
  colEditTops.clear();
  colHasEdits.clear();
  editTopsLocal.clear();
@@ -588,9 +804,20 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
  };
 
  // Register biome flora/trees/cacti/flowers into propMap (overridable by player edits)
- if(isNormal){
-  const registerProp=(px,py,pz,pc)=>{
-   propMap.set(voxelKey(px,py,pz),pc);
+ const registerProp=(px,py,pz,pc)=>{
+  propMap.set(voxelKey(px,py,pz),pc);
+  addCandidateY(px,py,pz);
+  if(!isNonSolidCode(pc)){
+   const ck=colKey(px,pz);
+   const prev=colEditTops.get(ck);
+   if(prev===undefined||py>prev)colEditTops.set(ck,py);
+   const prevL=editTopsLocal.get(ck);
+   if(prevL===undefined||py>prevL)editTopsLocal.set(ck,py);
+  }
+ };
+ if(preCollectedProps){
+  for(let i=0;i<propLen;i+=4){
+   const px=propBuf[i],py=propBuf[i+1],pz=propBuf[i+2],pc=propBuf[i+3];
    addCandidateY(px,py,pz);
    if(!isNonSolidCode(pc)){
     const ck=colKey(px,pz);
@@ -599,25 +826,9 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
     const prevL=editTopsLocal.get(ck);
     if(prevL===undefined||py>prevL)editTopsLocal.set(ck,py);
    }
-  };
-  if(preCollectedProps){
-   for(const [pvk,pc] of propMap){
-    const py=(pvk%256)-64;
-    const rem=(pvk-(py+64))/256;
-    const pz=(rem%COORD_SPAN)-COORD_BIAS;
-    const px=Math.floor(rem/COORD_SPAN)-COORD_BIAS;
-    addCandidateY(px,py,pz);
-    if(!isNonSolidCode(pc)){
-     const ck=colKey(px,pz);
-     const prev=colEditTops.get(ck);
-     if(prev===undefined||py>prev)colEditTops.set(ck,py);
-     const prevL=editTopsLocal.get(ck);
-     if(prevL===undefined||py>prevL)editTopsLocal.set(ck,py);
-    }
-   }
-  }else{
-   collectChunkBiomeProps(cx,cz,CH,registerProp);
   }
+ }else{
+  collectChunkBiomeProps(cx,cz,CH,registerProp,(hx,hy,hz)=>{propHaloSet.add(voxelKey(hx,hy,hz));});
  }
 
  if(editPacket&&editPacket.length>0){
@@ -647,7 +858,6 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
   }
  }
 
- const dirtDepth=cfg.cliffStyle!=='stone'?14:4;
  const typeAt=(x,y,z)=>{
   const vk=voxelKey(x,y,z);
   const ev=editMap.get(vk);
@@ -664,32 +874,16 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
     }
     return 0;
    }
-   if(cavesOn&&isCaveAt(x,y,z,h))return 0;
-   if(isNormal){
-    const sc=surfGrid[i];
-    if(y===h)return sc;
-    const bid=biomeIdGrid[i];
-    if(bid===BIOME_ID.SAND)return y>h-4?SAND_CODE:y>h-10?SANDSTONE_CODE:STONE_CODE;
-    if(bid===BIOME_ID.MOUNTAIN&&(h>=cfg.seaLevel+14||sc===ALPINE_STONE_CODE))return ALPINE_STONE_CODE;
-    const wt=wTopGrid[i];
-    if(wt!==NO_WATER_TOP&&wt>h)return y>=h-1?SAND_CODE:STONE_CODE;
-    if(y>h-4)return DIRT_CODE;
-    return STONE_CODE;
-   }
-   if(biomes[i]){
-    const wt=wTopGrid[i];
-    if(wt!==NO_WATER_TOP&&wt>h){
-     const depth=wt-h;
-     if(depth>=9&&y<h)return 3;
-     return y>=h-1?4:3;
-    }
-    if(y===h)return 4;
-    if(y>h-dirtDepth)return 2;
-    return 3;
-   }
-   if(y===h)return 1;
-   if(y>h-dirtDepth)return 2;
-   return 3;
+   if(cavesOn&&isCaveAt(x,y,z,h,mtnMaskGrid[i]))return 0;
+   const sc=surfGrid[i];
+   if(y===h)return sc;
+   const bid=biomeIdGrid[i];
+   if(bid===BIOME_ID.SAND)return y>h-4?SAND_CODE:y>h-10?SANDSTONE_CODE:STONE_CODE;
+   if(bid===BIOME_ID.MOUNTAIN&&(h>=cfg.seaLevel+14||sc===ALPINE_STONE_CODE))return ALPINE_STONE_CODE;
+   const wt=wTopGrid[i];
+   if(wt!==NO_WATER_TOP&&wt>h)return y>=h-1?SAND_CODE:STONE_CODE;
+   if(y>h-4)return DIRT_CODE;
+   return STONE_CODE;
   }
   return terrainBlockCodeAt(x,y,z);
  };
@@ -733,11 +927,16 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
    const nh3=heights[(x+1)*H_STRIDE+z];
    const minNb=Math.min(nh0,nh1,nh2,nh3);
    for(let y=Math.max(MIN_Y,minNb+1);y<=h;y++)pushY(y);
-   if(cavesOn&&hasExposedCaveInColumn(wx,wz,baseH)){
+   if(cavesOn&&hasExposedCaveInColumn(wx,wz,baseH,mtnMaskGrid[(x+1)*H_STRIDE+z+1])){
     for(let y=Math.max(MIN_Y,baseH-9);y<=baseH;y++)pushY(y);
    }
    if((x===0&&(neighborMask&1)===0)||(x===CH-1&&(neighborMask&2)===0)||(z===0&&(neighborMask&4)===0)||(z===CH-1&&(neighborMask&8)===0)){
-    for(let y=MIN_Y;y<=h;y++)pushY(y);
+    if(hasEditPacket){
+     for(let y=MIN_Y;y<=h;y++)pushY(y);
+    }else{
+     const skirtFloor=Math.max(MIN_Y,Math.min(minNb+1,baseH-14));
+     for(let y=skirtFloor;y<=h;y++)pushY(y);
+    }
    }
    const eYs=editedCandidateYs.get(ck);
    if(eYs)for(const y of eYs)pushY(y);
@@ -758,7 +957,9 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
  const isSkyOpenAt=(x,y,z)=>{
   const ck=colKey(x,z);
   const et=colEditTops.get(ck);
-  const top=Math.max(height(x,z),et!==undefined?et:(MIN_Y-1));
+  const lx=x-x0,lz=z-z0;
+  const ch=(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH)?heights[(lx+1)*H_STRIDE+(lz+1)]:height(x,z);
+  const top=Math.max(ch,et!==undefined?et:(MIN_Y-1));
   if(y>top)return true;
   if(!colHasEdits.has(ck)&&propMap.size===0&&!cavesOn)return false;
   for(let cy=y;cy<=top;cy++)if(isOpaqueAt(x,cy,z))return false;
@@ -816,21 +1017,6 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
   const s2=isOpaqueAt(bx+bx2,by+by2,bz+bz2)?1:0;
   const cr=isOpaqueAt(bx+ax+bx2,by+ay+by2,bz+az+bz2)?1:0;
   return calcAOLevel(s1,s2,cr);
- };
-
- const emitBoxScaled=(bx0,by0,bz0,bx1,by1,bz1,cr,cg,cb,sl)=>{
-  for(let fi=0;fi<6;fi++){
-   const n=FACE_DIRS[fi],fv=FACE_VERTS[fi];
-   const nx=n[0],ny=n[1],nz=n[2];
-   const shade=ny===1?1.0:ny===-1?0.65:nx!==0?0.78:0.90;
-   emitQuadPacked(
-    fv[0][0]?bx1:bx0,fv[0][1]?by1:by0,fv[0][2]?bz1:bz0,
-    fv[1][0]?bx1:bx0,fv[1][1]?by1:by0,fv[1][2]?bz1:bz0,
-    fv[2][0]?bx1:bx0,fv[2][1]?by1:by0,fv[2][2]?bz1:bz0,
-    fv[3][0]?bx1:bx0,fv[3][1]?by1:by0,fv[3][2]?bz1:bz0,
-    nx,ny,nz,cr*shade,cg*shade,cb*shade,1,1,1,1,sl
-   );
-  }
  };
 
  let editedGreedyQuads=0;
@@ -1086,33 +1272,33 @@ self.onmessage=({data})=>{
  try{
   const halfOW=Math.max(0,Number(outlineWidth)||0)*0.5;
   if(editPacket&&editPacket.length>0){
-   buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask|0,false);
+   buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask|0,false,false);
   }else{
    const cfg=getTerrainConfig();
-   let useVoxelPath=false;
-   let propsCollected=false;
-   if(cfg.mode==='normal'){
-    propMap.clear();
-    const pCount=collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
-     propMap.set(voxelKey(px,py,pz),pc);
-    });
-    propsCollected=true;
-    if(pCount>0){
-     useVoxelPath=true;
-    }else if(cfg.cavesEnabled!==false){
-     const x0=cx*CH,z0=cz*CH;
-     outerCave:for(let lx=0;lx<CH;lx+=2){
-      for(let lz=0;lz<CH;lz+=2){
-       const wx=x0+lx,wz=z0+lz;
-       if(hasExposedCaveInColumn(wx,wz,height(wx,wz))){useVoxelPath=true;break outerCave;}
-      }
+   const x0=cx*CH,z0=cz*CH;
+   const wsHeights=greedyWS.heights;
+   fillChunkHydrology(x0,z0,wsHeights);
+   let hasExposedCave=false;
+   if(cfg.cavesEnabled!==false){
+    outerCave:for(let lx=0;lx<CH;lx+=2){
+     const row=(lx+1)*H_STRIDE;
+     for(let lz=0;lz<CH;lz+=2){
+      const gi=row+lz+1;
+      if(hasExposedCaveInColumn(x0+lx,z0+lz,wsHeights[gi],mtnMaskGrid[gi])){hasExposedCave=true;break outerCave;}
      }
     }
    }
-   if(useVoxelPath){
-    buildEditedVoxelChunk(cx,cz,halfOW,null,neighborMask|0,propsCollected);
+   propMap.clear();propHaloSet.clear();propLen=0;
+   collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
+    propMap.set(voxelKey(px,py,pz),pc);
+    pushPropTuple(px,py,pz,pc);
+   },(hx,hy,hz)=>{
+    propHaloSet.add(voxelKey(hx,hy,hz));
+   });
+   if(hasExposedCave){
+    buildEditedVoxelChunk(cx,cz,halfOW,null,neighborMask|0,true,true);
    }else{
-    buildFastProcedural(cx,cz,halfOW,Boolean(simpleCliffs),Boolean(disableAO));
+    buildFastProcedural(cx,cz,halfOW,Boolean(simpleCliffs),Boolean(disableAO),true);
    }
   }
   const v3=vCount*3;
@@ -1156,6 +1342,7 @@ self.onmessage=({data})=>{
    isOutline:Boolean(isOutline),
    isEditRebuild:Boolean(isEditRebuild),
    hasEditPacket,
+   useFloatPos:true,
    editSeq:editSeq||0,
    positions:posArr,
    normals:nrmArr,
