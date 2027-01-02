@@ -1,0 +1,1949 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Voxel Wilds — iSO Adventure</title>
+  <meta name="description" content="A browser-based isometric voxel adventure game.">
+  <meta property="og:title" content="Voxel Wilds — iSO Adventure">
+  <meta property="og:description" content="A browser-based isometric voxel adventure game.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="screen-orientation" content="landscape">
+  <meta name="x5-orientation" content="landscape">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Manrope:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/hud.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <link rel="stylesheet" href="css/touch.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="underwaterTint" aria-hidden="true"></div>
+  <div id="hud"><span id="stats">XYZ: 0.0 / 0.0 / 0.0  FPS: --</span></div>
+  <div id="debugInfo" class="debug-info" aria-live="polite" hidden>
+    <div id="debugLeft" class="debug-col"></div>
+    <div id="debugRight" class="debug-col debug-col--right"></div>
+  </div>
+  <div id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+   <div class="settings-panel">
+    <header class="settings-header">
+      <div class="settings-title-wrap">
+        <span class="settings-gear-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+        <div class="settings-title-stack">
+          <h2 id="settingsTitle" class="settings-title">ISO ADVENTURE — Settings</h2>
+          <span class="settings-brand-sub">Voxel Wilds Engine Preferences</span>
+        </div>
+      </div>
+      <button id="closeSettingsTop" class="settings-close-x" type="button" aria-label="Close settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="settings-body">
+      <aside class="settings-sidebar" aria-label="Settings navigation">
+        <div class="settings-search-wrap">
+          <svg class="settings-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="settingsSearchInput" class="settings-search-input" type="search" placeholder="Search settings" autocomplete="off" spellcheck="false" aria-label="Search settings">
+          <button id="settingsSearchClear" class="settings-search-clear" type="button" aria-label="Clear search" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
+          </button>
+        </div>
+
+        <nav class="settings-nav" aria-label="Settings categories">
+          <button type="button" class="settings-tab active" data-settings-tab="video" aria-selected="true">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              <span data-i18n="tabVideo">Video</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="visuals" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <span data-i18n="tabVisuals">Visuals</span>
+            </span>
+          </button>
+
+          <button type="button" class="settings-tab" data-settings-tab="performance" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+              <span data-i18n="tabPerformance">Performance</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="game" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 6 .9-4.4 4.3 1 6.1L12 16.4 6.4 19.3l1-6.1L3 8.9 9 8l3-6z"/></svg>
+              <span data-i18n="tabGame">Game</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="gameplay" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>
+              <span data-i18n="tabGameplay">Gameplay</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="world" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/></svg>
+              <span data-i18n="tabWorld">World</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="keyboard" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+              <span data-i18n="tabKeyboard">Keyboard</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="controller" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15.5 11h.01M18 13h.01"/></svg>
+              <span data-i18n="tabController">Controller</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="touch" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+              <span data-i18n="tabTouch">Touch</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="audio" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>
+              <span data-i18n="tabAudio">Audio</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="interface" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+              <span data-i18n="tabInterface">Interface</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="developer" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/></svg>
+              <span>Developer</span>
+            </span>
+          </button>
+          <button type="button" class="settings-tab" data-settings-tab="about" aria-selected="false">
+            <span class="settings-tab-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+              <span data-i18n="tabAbout">About</span>
+            </span>
+          </button>
+        </nav>
+
+        <div class="settings-nav-foot" aria-hidden="true">
+          <div class="settings-shortcut"><kbd>Esc</kbd><span>Close</span></div>
+          <div class="settings-shortcut"><kbd>P</kbd><span>Toggle</span></div>
+        </div>
+      </aside>
+
+      <div class="settings-content" id="settingsContent">
+        <div id="settingsSearchEmpty" class="settings-search-empty" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <p class="settings-search-empty-title">No matching settings</p>
+          <p class="settings-search-empty-sub">Try a different term like shadow, FOV, volume, or keybind.</p>
+          <button id="settingsSearchResetBtn" class="settings-action-btn" type="button">Clear search</button>
+        </div>
+        <!-- 1. VIDEO -->
+        <section class="settings-tab-panel active" data-tab-panel="video">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabVideo">Video</h3>
+            <p class="settings-page-desc">Graphics quality, display, camera FOV, and distance fog controls.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                  <span data-i18n="grpGraphics">Core Graphics</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Fullscreen</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="fullscreenToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="fullscreenToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3l6.6 3.7L12 11.7 5.4 8 12 4.3zM5 9.7l6 3.4v6.7l-6-3.3V9.7zm8 10.1v-6.7l6-3.4v6.8l-6 3.3z"/></svg><span>Simulation Distance</span></div>
+                <div class="setting-control">
+                  <select id="simulationDistanceSelect" class="mc-select">
+                    <option value="4">4 Chunks</option>
+                    <option value="6">6 Chunks</option>
+                    <option value="8">8 Chunks</option>
+                    <option value="10">10 Chunks</option>
+                    <option value="12">12 Chunks</option>
+                    <option value="16" selected>16 Chunks</option>
+                    <option value="20">20 Chunks</option>
+                    <option value="24">24 Chunks</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c1.4 0 2.5-1.1 2.5-2.5 0-.6-.2-1.2-.6-1.6-.4-.4-.6-.9-.6-1.5 0-1.4 1.1-2.5 2.5-2.5H18c2.2 0 4-1.8 4-4 0-4.4-4.5-7.9-10-7.9zM6.5 11.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-3.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 3.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg><span>Graphics Quality</span></div>
+                <div class="setting-control">
+                  <select id="graphicsQuality" class="mc-select">
+                    <option value="low">Low Graphics (Fastest)</option>
+                    <option value="medium" selected>Medium Graphics (Standard)</option>
+                    <option value="high">High Graphics (Shaders On)</option>
+                    <option value="ultra">Ultra Graphics (Max Shaders)</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 14l4-4"/><path d="M3.5 18a9.5 9.5 0 1 1 17 0"/></svg><span>Max FPS</span></div>
+                <div class="setting-control">
+                  <select id="maxFpsSelect" class="mc-select">
+                    <option value="0">Unlimited</option>
+                    <option value="240">240 FPS</option>
+                    <option value="144">144 FPS</option>
+                    <option value="120">120 FPS</option>
+                    <option value="90">90 FPS</option>
+                    <option value="60" selected>60 FPS</option>
+                    <option value="30">30 FPS</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12"/><path d="M8 20h8M12 16v4"/></svg><span>VSync</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="vsyncToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="vsyncToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                  <span>Display &amp; Camera</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg><span>Field of View (FOV)</span></div>
+                <div class="setting-control"><input id="cameraFov" type="range" min="5" max="115" step="1" value="55"><output id="cameraFovVal">55°</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Brightness</span></div>
+                <div class="setting-control"><input id="brightness" type="range" min="50" max="150" step="1" value="100"><output id="brightnessVal">100%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Resolution (lower to reduce lag)</span></div>
+                <div class="setting-control"><input id="resolution" type="range" min="25" max="100" step="1" value="100"><output id="resolutionVal">100%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 13c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 18c2-2 4 2 6 0s4 2 6 0 4 2 6 0"/></svg><span>View Bobbing</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="viewBobbingToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="viewBobbingToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18M5 11h14M7 19h10M8 7h8"/></svg>
+                  <span>Distance Fog</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Distance Fog</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="fogToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="fogToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Simple Fog (Faster)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="simpleFogToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="simpleFogToggleVal" class="mc-switch-state">Off</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Tight Far Clip</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="tightFarClipToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="tightFarClipToggleVal" class="mc-switch-state">Off</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Fog Start Distance</span></div>
+                  <div class="setting-control"><input id="fogStartPercent" type="range" min="10" max="95" step="1" value="52"><output id="fogStartPercentVal">52%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Fog Cutoff Scale</span></div>
+                  <div class="setting-control"><input id="fogCutoffScale" type="range" min="50" max="100" step="1" value="100"><output id="fogCutoffScaleVal">100%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Fog Density</span></div>
+                  <div class="setting-control"><input id="fogDensity" type="range" min="10" max="200" step="5" value="100"><output id="fogDensityVal">100%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Fog Height Falloff</span></div>
+                  <div class="setting-control"><input id="fogHeightFalloff" type="range" min="0" max="100" step="5" value="0"><output id="fogHeightFalloffVal">0%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Fog Color Tint</span></div>
+                  <div class="setting-control">
+                    <select id="fogColorModeSelect" class="mc-select">
+                      <option value="auto" selected>Auto (Sky Match)</option>
+                      <option value="warm">Warm Haze</option>
+                      <option value="cool">Cool Mist</option>
+                      <option value="crisp">Crisp Horizon</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 3. VISUALS -->
+        <section class="settings-tab-panel" data-tab-panel="visuals">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabVisuals">Visuals</h3>
+            <p class="settings-page-desc">Dynamic shadows, lighting, shading, block outlines, and hover selection highlight styles.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                  <span>Block Outlines</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Block Outlines</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="outlinesEnabledToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="outlinesEnabledToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="4" width="16" height="16"/></svg><span>Outline Thickness</span></div>
+                <div class="setting-control"><input id="outlineWidth" type="range" min="0.01" max="0.3" step="0.01" value="0.08"><output id="outlineWidthVal">0.08</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Outline Draw Distance</span></div>
+                <div class="setting-control"><input id="outlineDrawDistance" type="range" min="0" max="20" step="2" value="0"><output id="outlineDrawDistanceVal">Unlimited</output></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+                  <span>Block Selection</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Block Selection Style</span></div>
+                <div class="setting-control">
+                  <select id="selectionModeSelect" class="mc-select">
+                    <option value="outline" selected>Outline</option>
+                    <option value="highlight">Highlight</option>
+                    <option value="both">Outline + Highlight</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Highlight Opacity</span></div>
+                <div class="setting-control"><input id="highlightOpacity" type="range" min="0.05" max="0.85" step="0.05" value="0.35"><output id="highlightOpacityVal">35%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Highlight Colour</span></div>
+                <div class="setting-control">
+                  <select id="highlightColorSelect" class="mc-select">
+                    <option value="black" selected>Black</option>
+                    <option value="white">White</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Outline Selection Colour</span></div>
+                <div class="setting-control">
+                  <select id="outlineColorSelect" class="mc-select">
+                    <option value="black" selected>Black</option>
+                    <option value="white">White</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Block Selection Thickness</span></div>
+                <div class="setting-control"><input id="selectionWidth" type="range" min="0.01" max="0.12" step="0.005" value="0.025"><output id="selectionWidthVal">0.025</output></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+                  <span>Lighting &amp; Shadows</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Dynamic Shadows</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="shadowsToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="shadowsToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Quality</span></div>
+                  <div class="setting-control">
+                    <select id="shadowQualitySelect" class="mc-select">
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high" selected>High</option>
+                      <option value="ultra">Ultra</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Opacity</span></div>
+                  <div class="setting-control"><input id="shadowOpacity" type="range" min="0" max="100" step="1" value="55"><output id="shadowOpacityVal">55%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Distance</span></div>
+                  <div class="setting-control"><input id="shadowDistance" type="range" min="16" max="96" step="4" value="40"><output id="shadowDistanceVal">40 blocks</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Softness</span></div>
+                  <div class="setting-control"><input id="shadowSoftness" type="range" min="0" max="100" step="5" value="50"><output id="shadowSoftnessVal">50%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Bias</span></div>
+                  <div class="setting-control"><input id="shadowBias" type="range" min="0" max="100" step="5" value="50"><output id="shadowBiasVal">50%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Sun Angle</span></div>
+                  <div class="setting-control"><input id="shadowSunAngle" type="range" min="-90" max="90" step="5" value="0"><output id="shadowSunAngleVal">0°</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Color Tint</span></div>
+                  <div class="setting-control">
+                    <select id="shadowColorTintSelect" class="mc-select">
+                      <option value="cool" selected>Cool Sky</option>
+                      <option value="neutral">Neutral Grey</option>
+                      <option value="warm">Warm Ambient</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Filter Mode</span></div>
+                  <div class="setting-control">
+                    <select id="shadowFilterModeSelect" class="mc-select">
+                      <option value="hard">Hard (Fastest)</option>
+                      <option value="pcf4" selected>Soft PCF4 (Balanced)</option>
+                      <option value="pcf9">Ultra PCF9 (Smooth)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Shadow Update Rate</span></div>
+                  <div class="setting-control">
+                    <select id="shadowUpdateRateSelect" class="mc-select">
+                      <option value="1">Every Frame</option>
+                      <option value="2" selected>Every 2 Frames</option>
+                      <option value="4">Every 4 Frames</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Blob Shadow Only (Fastest)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="blobShadowOnlyToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="blobShadowOnlyToggleVal" class="mc-switch-state">Off</span></label></div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.3L20 9.1l-4 3.9.9 5.5L12 16l-4.9 2.5.9-5.5-4-3.9 5.4-.8z"/></svg>
+                  <span>Shading &amp; Lighting</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Ambient Occlusion</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="ambientOcclusionToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="ambientOcclusionToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Simple Lighting</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="simpleLightingToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="simpleLightingToggleVal" class="mc-switch-state">Off</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Filmic Tone Mapping</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="toneMappingCurveToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="toneMappingCurveToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Simple Torch Glow</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="simpleTorchToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="simpleTorchToggleVal" class="mc-switch-state">Off</span></label></div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. PERFORMANCE -->
+        <section class="settings-tab-panel" data-tab-panel="performance">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabPerformance">Performance</h3>
+            <p class="settings-page-desc">Live FPS, frame time, triangle count, rendering breakdown, and visual performance settings.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+                  <span>Live Performance Monitor</span>
+                </span>
+              </div>
+              <div class="perf-stats-card">
+                <div class="perf-stats-grid">
+                  <div class="perf-stat-cell"><span class="perf-stat-k">FPS</span><span class="perf-stat-v" id="perfStatFps">-- FPS</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Avg FPS (120f)</span><span class="perf-stat-v" id="perfStatAvgFps">-- FPS</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Frame Time</span><span class="perf-stat-v" id="perfStatFrameMs">-- ms</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">P95 Frame Time</span><span class="perf-stat-v" id="perfStatP95Ms">-- ms</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Triangles</span><span class="perf-stat-v" id="perfStatTriangles">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Draw Calls</span><span class="perf-stat-v" id="perfStatDrawCalls">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Render Pass</span><span class="perf-stat-v" id="perfStatRenderMs">-- ms</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Shadow Pass</span><span class="perf-stat-v" id="perfStatShadowMs">-- ms</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Tick / MSPT</span><span class="perf-stat-v" id="perfStatMspt">-- ms</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Chunk Upload</span><span class="perf-stat-v" id="perfStatUploadMs">-- ms</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Stability</span><span class="perf-stat-v" id="perfStatStability">--%</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Loaded Chunks</span><span class="perf-stat-v" id="perfStatChunks">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Auto Dist (F+1)</span><span class="perf-stat-v" id="perfStatAutoDist">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Binary Greedy 4.0</span><span class="perf-stat-v" id="perfStatGreedy">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Geometries / Tex</span><span class="perf-stat-v" id="perfStatGeoTex">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Culled Sectors</span><span class="perf-stat-v" id="perfStatCulled">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">Render Buffer</span><span class="perf-stat-v" id="perfStatBuffer">--</span></div>
+                  <div class="perf-stat-cell"><span class="perf-stat-k">JS Memory</span><span class="perf-stat-v" id="perfStatMemory">--</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                  <span data-i18n="grpPerf">Optimization Presets</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Optimization Preset</span></div>
+                <div class="setting-control">
+                  <select id="optPresetSelect" class="mc-select">
+                    <option value="max">Max Quality (Optional)</option>
+                    <option value="balanced" selected>Balanced</option>
+                    <option value="low">Performance</option>
+                    <option value="ultra">Ultra Low</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Max Pixel Ratio</span></div>
+                <div class="setting-control">
+                  <select id="maxPixelRatioSelect" class="mc-select">
+                    <option value="1">1.0× (Fastest)</option>
+                    <option value="1.5">1.5× (Balanced)</option>
+                    <option value="2" selected>2.0× (Sharpest)</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Adaptive Resolution</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="adaptiveResolutionToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="adaptiveResolutionToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Idle Power Saver (30 FPS)</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="idleHalfRateToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="idleHalfRateToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Chunk Loading Speed</span></div>
+                <div class="setting-control"><input id="chunkSpeed" type="range" min="1" max="20" step="1" value="20"><output id="chunkSpeedVal">20/f</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Block Break Particles</span></div>
+                <div class="setting-control">
+                  <select id="blockParticlesSelect" class="mc-select">
+                    <option value="full" selected>Full</option>
+                    <option value="reduced">Reduced</option>
+                    <option value="off">Off</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row"><div class="setting-label"><span>Simple Cliffs Geometry</span></div><div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="simpleCliffsToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="simpleCliffsToggleVal" class="mc-switch-state">Off</span></label></div></div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+                  <span>Graphics API &amp; GPU</span>
+                </span>
+              </div>
+              <div class="settings-card-body">
+                <div class="setting-row">
+                <div class="setting-label"><span>Render Backend</span></div>
+                <div class="setting-control">
+                  <select id="renderBackendSelect" class="mc-select">
+                    <option value="auto" selected>Auto (Best Available)</option>
+                    <option value="webgl2-high">OpenGL ES 3.0 · WebGL 2 (High-Perf)</option>
+                    <option value="webgl2-msaa">OpenGL ES 3.0 · WebGL 2 (MSAA)</option>
+                    <option value="webgl2-low">OpenGL ES 3.0 · WebGL 2 (Power Saver)</option>
+                    <option value="webgl1">OpenGL ES 2.0 · WebGL 1 (Legacy)</option>
+                    <option value="software">Software Rasterizer (Safe Mode)</option>
+                  </select>
+                </div>
+              </div>
+                <div class="render-status-card" id="renderStatusCard">
+                <div class="render-status-grid">
+                  <div class="render-stat-cell"><span class="render-stat-k">Active Renderer</span><span class="render-stat-v" id="renderActiveApiVal">Probing…</span></div>
+                  <div class="render-stat-cell"><span class="render-stat-k">Recommended Default</span><span class="render-stat-v" id="renderRecommendedVal">Auto</span></div>
+                  <div class="render-stat-cell"><span class="render-stat-k">Host Driver / GPU</span><span class="render-stat-v" id="renderDriverGpuVal">Detecting…</span></div>
+                  <div class="render-stat-cell"><span class="render-stat-k">Pipeline Capabilities</span><span class="render-stat-v" id="renderFeaturesVal">--</span></div>
+                </div>
+                <div class="render-pending-bar" id="renderRestartBar" hidden>
+                  <span>Renderer selection updated. Restart engine to initialize the new graphics context.</span>
+                  <button id="restartRendererBtn" class="settings-action-btn" type="button">Apply &amp; Restart</button>
+                </div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 4. GAME -->
+        <section class="settings-tab-panel" data-tab-panel="game">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabGame">Game</h3>
+            <p class="settings-page-desc">Player profile, Creative or Survival mode, Survival rules, reach, and auto-saving.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 6 .9-4.4 4.3 1 6.1L12 16.4 6.4 19.3l1-6.1L3 8.9 9 8l3-6z"/></svg>
+                  <span>Game Mode &amp; Survival Rules</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Explorer Name</span></div>
+                  <div class="setting-control"><input id="playerNameInput" class="mc-input" type="text" maxlength="20" value="Explorer"></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Game Mode</span></div>
+                  <div class="setting-control">
+                    <select id="gameModeSelect" class="mc-select">
+                      <option value="creative" selected>Creative (All Blocks)</option>
+                      <option value="survival">Survival (Health &amp; Hunger)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Fall Damage (Survival)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="fallDamageToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="fallDamageToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Hunger &amp; Natural Regen (Survival)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="hungerEnabledToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="hungerEnabledToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Auto Save</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="autoSaveToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="autoSaveToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/></svg>
+                  <span>Interaction &amp; Reach</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Mining Range</span></div>
+                  <div class="setting-control"><input id="miningRange" type="range" min="1" max="15" step="1" value="8"><output id="miningRangeVal">8 blocks</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Block Breaking Delay</span></div>
+                  <div class="setting-control"><input id="blockBreakDelay" type="range" min="50" max="600" step="10" value="260"><output id="blockBreakDelayVal">260 ms</output></div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 5. GAMEPLAY -->
+        <section class="settings-tab-panel" data-tab-panel="gameplay">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabGameplay">Gameplay</h3>
+            <p class="settings-page-desc">Cave visibility, underground mining cutaway, and automatic block transparency.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8 4.5v10l-8 4.5L4 17V7l8-4.5z"/><path d="M12 12l8-4.5M12 12v9.5M12 12L4 7.5"/></svg>
+                  <span>Mining &amp; Cave View</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Cave View Radius</span></div>
+                <div class="setting-control"><input id="miningRadius" type="range" min="3" max="20" step="1" value="20"><output id="miningRadiusVal">20 blocks</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Cave Wall Height</span></div>
+                <div class="setting-control"><input id="miningHeight" type="range" min="0" max="8" step="1" value="8"><output id="miningHeightVal">8 blocks</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Auto Block Transparency</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="autoTransparencyToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="autoTransparencyToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Block Transparency Opacity</span></div>
+                <div class="setting-control"><input id="transparencyOpacity" type="range" min="0" max="100" step="1" value="70"><output id="transparencyOpacityVal">70%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Transparency Radius (Player–Camera)</span></div>
+                <div class="setting-control"><input id="transparencyRadius" type="range" min="0.5" max="20" step="0.5" value="20"><output id="transparencyRadiusVal">20.0 blocks</output></div>
+              </div>
+                <div class="setting-row"><div class="setting-label"><span>Camera Occlusion Check</span></div><div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="cameraOcclusionCheckToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="cameraOcclusionCheckToggleVal" class="mc-switch-state">On</span></label></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Transparency Max Distance</span></div><div class="setting-control"><input id="transparencyMaxDist" type="range" min="8" max="24" step="1" value="24"><output id="transparencyMaxDistVal">24 blocks</output></div></div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 6. WORLD -->
+        <section class="settings-tab-panel" data-tab-panel="world">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabWorld">World</h3>
+            <p class="settings-page-desc">Day/night cycle, quick time presets, export, and read-only world metadata.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                  <span>Time &amp; Environment</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body">
+                <div class="setting-row">
+                <div class="setting-label"><span>Sync Real-World Time</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="realWorldTimeToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="realWorldTimeToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Auto Day / Night (20 min)</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="dayNightToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="dayNightToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>World Time</span></div>
+                <div class="setting-control"><input id="timeOfDay" type="range" min="0" max="1440" step="5" value="230"><output id="timeOfDayVal">09:50 · Day</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Quick Time Presets</span></div>
+                <div class="setting-control world-presets">
+                  <button class="keybind-reset-btn" type="button" data-world-time="0">Dawn</button>
+                  <button class="keybind-reset-btn" type="button" data-world-time="0.25">Noon</button>
+                  <button class="keybind-reset-btn" type="button" data-world-time="0.5">Sunset</button>
+                  <button class="keybind-reset-btn" type="button" data-world-time="0.75">Midnight</button>
+                </div>
+              </div>
+                <div class="settings-card-actions">
+                <button id="copyWorldSeedBtn" class="settings-action-btn settings-action-btn--wide" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Copy Seed</span>
+                </button>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>
+                  <span data-i18n="grpDataMgmt">Data Management</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions">
+                <button id="exportWorldBtn" class="settings-action-btn settings-action-btn--wide" type="button">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 16V7H7.5L12 2l4.5 5H13v9h-2zM4 17h2v2h12v-2h2v4H4v-4z"/></svg>
+                  <span>Export World</span>
+                </button>
+                <div id="worldDataMgmtStatus" class="settings-inline-status" role="status" aria-live="polite" hidden></div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                  <span>World Data (Read-Only)</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body">
+<div class="world-data-grid">
+                <div class="world-data-item"><span class="world-data-label">World Name <em class="world-lock-badge">Locked</em></span><span class="world-data-val" id="worldDataNameVal">Voxel Wilds — iSO Adventure</span></div>
+                <div class="world-data-item"><span class="world-data-label">World Seed <em class="world-lock-badge">Locked</em></span><span class="world-data-val" id="worldDataSeedVal">191943758</span></div>
+                <div class="world-data-item"><span class="world-data-label">Generator <em class="world-lock-badge">Locked</em></span><span class="world-data-val">Procedural Biome Noise v1</span></div>
+                <div class="world-data-item"><span class="world-data-label">Chunk Dimensions <em class="world-lock-badge">Locked</em></span><span class="world-data-val">16 × 192 × 16 (Y: -64..128)</span></div>
+                <div class="world-data-item"><span class="world-data-label">World Spawn <em class="world-lock-badge">Locked</em></span><span class="world-data-val" id="worldDataSpawnVal">0 / 64 / 0</span></div>
+                <div class="world-data-item"><span class="world-data-label">System Real Clock</span><span class="world-data-val" id="worldDataRealClockVal">--:--:--</span></div>
+                <div class="world-data-item"><span class="world-data-label">Current Coordinates</span><span class="world-data-val" id="worldDataPosVal">0.0 / 0.0 / 0.0</span></div>
+                <div class="world-data-item"><span class="world-data-label">Chunks / Block Edits</span><span class="world-data-val" id="worldDataChunksVal">0 / 0</span></div>
+                <div class="world-data-item"><span class="world-data-label">Simulation Tick Rate</span><span class="world-data-val" id="worldDataTickVal">1.00× (60 / 20 / 1 TPS)</span></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 7. KEYBOARD -->
+        <section class="settings-tab-panel" data-tab-panel="keyboard">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabKeyboard">Keyboard</h3>
+            <p class="settings-page-desc">Movement speed, mouse look sensitivity, and customizable keyboard &amp; mouse bindings.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+                  <span>Movement &amp; Camera</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                
+                <div class="setting-row">
+                <div class="setting-label"><span>Arrow Turn Speed</span></div>
+                <div class="setting-control"><input id="arrowTurn" type="range" min="0.25" max="3" step="0.05" value="1"><output id="arrowTurnVal">1.00×</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Cursor Sensitivity</span></div>
+                <div class="setting-control"><input id="cursorSensitivity" type="range" min="0.2" max="10" step="0.05" value="1"><output id="cursorSensitivityVal">1.00×</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Invert Camera Pitch</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="invertCameraYToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="invertCameraYToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+                  <span>Keyboard &amp; Mouse Keybinds</span>
+                </span>
+                <button id="resetKbBindsBtn" class="keybind-reset-btn" type="button">Reset</button>
+              </div>
+              <div class="settings-card-body settings-rows-grid settings-binds-grid">
+                <div class="setting-row"><div class="setting-label"><span>Move Forward</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="moveForward">W</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Move Backward</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="moveBackward">S</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Move Left</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="moveLeft">A</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Move Right</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="moveRight">D</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Jump / Fly Up</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="jumpFlyUp">Space</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Sneak / Fly Down</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="flyDown">L Shift</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Sprint (Run) / 2× W</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="sprint">L Ctrl</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Toggle Fly Mode</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="toggleFly">G</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Mine Block</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="mineBlock">Left Click</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Place Block</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="placeBlock">Right Click</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Toggle Mining Mode</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="toggleMining">M</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Increase FOV</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="fovUp">Q</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Decrease FOV</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="fovDown">E</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Reset Camera</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="resetCamera">C</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Open Inventory</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="openInventory">R</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Open Chat</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="openChat">T</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Open Command</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="openCommand">/</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Open Settings</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-kb-bind="openSettings">P</button></div></div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 8. CONTROLLER -->
+        <section class="settings-tab-panel" data-tab-panel="controller">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabController">Controller</h3>
+            <p class="settings-page-desc">Stick deadzone, interactive response curve, haptics, button mapping, and virtual keyboard rules.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15.5 11h.01M18 13h.01"/></svg>
+                  <span>Stick &amp; Response Curve</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body">
+                <div class="setting-row">
+                <div class="setting-label"><span>Joystick Deadzone</span></div>
+                <div class="setting-control"><input id="controllerDeadzone" type="range" min="0" max="0.35" step="0.01" value="0.14"><output id="controllerDeadzoneVal">14%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Cursor Sensitivity Curve</span></div>
+                <div class="setting-control">
+                  <select id="cursorCurveSelect" class="mc-select">
+                    <option value="linear">Linear</option>
+                    <option value="smooth" selected>Smooth (S-Curve)</option>
+                    <option value="quadratic">Quadratic (Precise)</option>
+                    <option value="cubic">Cubic (Ultra-Precise)</option>
+                    <option value="fast">Fast (Responsive)</option>
+                    <option value="custom">Custom (Graph)</option>
+                  </select>
+                </div>
+              </div>
+                <div class="curve-editor-card" id="curveEditorCard">
+                <div class="curve-editor-head">
+                  <span class="curve-editor-title">Response Curve Graph</span>
+                  <span class="curve-readout" id="curvePointsReadout">25%→14% · 50%→44% · 75%→78%</span>
+                  <button id="resetCurveBtn" class="keybind-reset-btn" type="button">Reset</button>
+                </div>
+                <canvas id="cursorCurveCanvas" class="curve-canvas" width="340" height="170"></canvas>
+                <div class="curve-editor-foot">
+                  <span>X: Stick Deflection (0–100%) · Y: Cursor Output (0–100%)</span>
+                  <span>Drag handles to edit custom curve</span>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Controller Camera Speed</span></div>
+                <div class="setting-control"><input id="controllerCamSpeed" type="range" min="0.25" max="10" step="0.05" value="1"><output id="controllerCamSpeedVal">1.00×</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Controller Vibration</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="vibrationToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="vibrationToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Hold L1/R1 to Cycle Hotbar</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="hotbarHoldCycleToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="hotbarHoldCycleToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Hotbar Hold Delay</span></div>
+                <div class="setting-control"><input id="hotbarHoldDelay" type="range" min="120" max="600" step="10" value="250"><output id="hotbarHoldDelayVal">250 ms</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Hotbar Cycle Speed</span></div>
+                <div class="setting-control"><input id="hotbarCycleInterval" type="range" min="40" max="250" step="5" value="95"><output id="hotbarCycleIntervalVal">95 ms</output></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15.5 11h.01M18 13h.01"/></svg>
+                  <span>Controller Buttons</span>
+                </span>
+                <button id="resetGpBindsBtn" class="keybind-reset-btn" type="button">Reset</button>
+              </div>
+              <div class="settings-card-body settings-rows-grid settings-binds-grid">
+                <div class="setting-row"><div class="setting-label"><span>Sneak / Fly Down</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="flyDown">A</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Jump / 2× Toggle Fly / Fly Up</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="jumpFlyUp">B</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Open Inventory</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="openInventory">X</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Toggle Mining Mode</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="toggleMining">Y</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Hotbar Previous</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="hotbarPrev">L1 / LB</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Hotbar Next</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="hotbarNext">R1 / RB</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Mine Block</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="mineBlock">L2 / LT</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Place Block</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="placeBlock">R2 / RT</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Reset Camera</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="resetCamera">L3</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Center Cursor</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="centerCursor">R3</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Toggle Fly Mode</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="toggleFly">Unbound (2× B)</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Open Chat</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="openChat">D-Left</button></div></div>
+                <div class="setting-row"><div class="setting-label"><span>Open Settings</span></div><div class="setting-control"><button class="keybind-btn" type="button" data-gp-bind="openSettings">Select / View</button></div></div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+                  <span>Virtual Keyboard Behavior</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Device Default Keyboard</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="deviceDefaultKeyboardToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="deviceDefaultKeyboardToggleVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>In-Game Keyboard</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="virtualKeyboardToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="virtualKeyboardToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Hide With Physical Keyboard</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="vkHideWithKeyboardToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="vkHideWithKeyboardToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Key Repeat Speed</span></div>
+                <div class="setting-control">
+                  <select id="vkRepeatSpeedSelect" class="mc-select">
+                    <option value="slow">Slow</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="fast">Fast</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Keyboard Sounds</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="vkSoundsToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="vkSoundsToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Keyboard Vibration</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="vkVibrationToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="vkVibrationToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- TOUCH CONTROLS -->
+        <section class="settings-tab-panel" data-tab-panel="touch">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabTouch">Touch</h3>
+            <p class="settings-page-desc">Mobile touch overlay visibility, joystick or D-pad movement, gestures, sizing, and haptics.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+                  <span>Layout &amp; Appearance</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Touch Controls</span></div>
+                  <div class="setting-control">
+                    <select id="touchControlsModeSelect" class="mc-select">
+                      <option value="auto" selected>Auto (Hide on Controller / Keyboard)</option>
+                      <option value="on">Always On</option>
+                      <option value="off">Off</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Hide When Controller Connected</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="touchHideOnControllerToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="touchHideOnControllerToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Hide When Keyboard Connected</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="touchHideOnKeyboardToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="touchHideOnKeyboardToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Movement Style</span></div>
+                  <div class="setting-control">
+                    <select id="touchMoveStyleSelect" class="mc-select">
+                      <option value="joystick" selected>Virtual Joystick</option>
+                      <option value="dpad">4-Way D-Pad</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Control Size</span></div>
+                  <div class="setting-control"><input id="touchScale" type="range" min="60" max="140" step="5" value="100"><output id="touchScaleVal">100%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Control Opacity</span></div>
+                  <div class="setting-control"><input id="touchOpacity" type="range" min="25" max="100" step="5" value="80"><output id="touchOpacityVal">80%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Swap Left / Right Controls</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="touchSwapLayoutToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="touchSwapLayoutToggleVal" class="mc-switch-state">Off</span></label></div>
+                </div>
+                <div class="settings-card-actions touch-customize-actions">
+                  <button id="customizeTouchBtn" class="settings-action-btn settings-action-btn--wide" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></svg>
+                    <span>Customize Controls</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+                  <span>Gestures &amp; Feedback</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Camera Drag Sensitivity</span></div>
+                  <div class="setting-control"><input id="touchCamSensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1.0"><output id="touchCamSensitivityVal">1.0×</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Hold-to-Mine Delay</span></div>
+                  <div class="setting-control"><input id="touchPlaceDelay" type="range" min="250" max="700" step="10" value="420"><output id="touchPlaceDelayVal">420 ms</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Auto-Sprint on Joystick Push</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="touchAutoSprintToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="touchAutoSprintToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Invert Camera Drag Y</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="touchInvertYToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="touchInvertYToggleVal" class="mc-switch-state">Off</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Haptic Feedback</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="touchHapticsToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="touchHapticsToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 9. AUDIO -->
+        <section class="settings-tab-panel" data-tab-panel="audio">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabAudio">Audio</h3>
+            <p class="settings-page-desc">Balance master sound, block interactions, footsteps, ambient wind, and UI feedback.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>
+                  <span>Sound Output</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Master Sound</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="soundEnabledToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="soundEnabledToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Master Volume</span></div>
+                <div class="setting-control"><input id="masterVolume" type="range" min="0" max="100" step="1" value="80"><output id="masterVolumeVal">80%</output></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>
+                  <span>Volume Mix</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Block Effects Volume</span></div>
+                <div class="setting-control"><input id="sfxVolume" type="range" min="0" max="100" step="1" value="80"><output id="sfxVolumeVal">80%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Footsteps Volume</span></div>
+                <div class="setting-control"><input id="footstepVolume" type="range" min="0" max="100" step="1" value="65"><output id="footstepVolumeVal">65%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Ambient Wind</span></div>
+                <div class="setting-control"><input id="ambientVolume" type="range" min="0" max="100" step="1" value="35"><output id="ambientVolumeVal">35%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>UI Click Sounds</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="uiSoundsToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="uiSoundsToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 10. INTERFACE -->
+        <section class="settings-tab-panel" data-tab-panel="interface">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabInterface">Interface</h3>
+            <p class="settings-page-desc">Scale typography, HUD opacity, crosshair, hotbar, inventory, and virtual keyboard styling.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                  <span>Display &amp; Readability</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span data-i18n="grpLanguage">Language</span></div>
+                <div class="setting-control">
+                  <select id="languageSelect" class="mc-select" aria-label="Language">
+                    <option value="en" selected>English</option>
+                    <option value="es">Español</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="ja">日本語</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Font Size</span></div>
+                <div class="setting-control"><input id="fontSize" type="range" min="11" max="20" step="1" value="14"><output id="fontSizeVal">14 px</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>UI Size</span></div>
+                <div class="setting-control"><input id="uiSize" type="range" min="75" max="130" step="5" value="100"><output id="uiSizeVal">100%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>HUD Size</span></div>
+                <div class="setting-control"><input id="hudSize" type="range" min="60" max="160" step="5" value="100"><output id="hudSizeVal">100%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>HUD Opacity</span></div>
+                <div class="setting-control"><input id="hudOpacity" type="range" min="25" max="100" step="5" value="75"><output id="hudOpacityVal">75%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Inventory &amp; HUD Theme</span></div>
+                <div class="setting-control">
+                  <select id="hudThemeSelect" class="mc-select">
+                    <option value="dark" selected>Dark</option>
+                    <option value="dark-grey">Dark Grey</option>
+                    <option value="grey">Grey</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Show Coordinates</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="showCoordsToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="showCoordsToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Show FPS</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="showFpsToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="showFpsToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+                  <span>Crosshair &amp; Cursor</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Cursor Size</span></div>
+                <div class="setting-control"><input id="cursorSize" type="range" min="6" max="32" step="1" value="12"><output id="cursorSizeVal">12 px</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Cursor Outline Thickness</span></div>
+                <div class="setting-control"><input id="cursorOutline" type="range" min="0" max="10" step="0.1" value="1"><output id="cursorOutlineVal">1.0 px</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Invert Cursor Colour</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="invertCursor" type="checkbox"><span class="mc-switch-track"></span></span><span id="invertCursorVal" class="mc-switch-state">Off</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                  <span>Hotbar &amp; Inventory Appearance</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Hotbar Edge Roundness</span></div>
+                <div class="setting-control"><input id="hotbarRadius" type="range" min="0" max="12" step="1" value="4"><output id="hotbarRadiusVal">4 px</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Hotbar Slot Opacity</span></div>
+                <div class="setting-control"><input id="hotbarSlotAlpha" type="range" min="15" max="95" step="1" value="74"><output id="hotbarSlotAlphaVal">74%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Inventory Background Blur</span></div>
+                <div class="setting-control"><input id="invBgBlur" type="range" min="0" max="20" step="1" value="6"><output id="invBgBlurVal">6 px</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Inventory Backdrop Darkness</span></div>
+                <div class="setting-control"><input id="invBgDim" type="range" min="0" max="85" step="5" value="40"><output id="invBgDimVal">40%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Inventory Size</span></div>
+                <div class="setting-control"><input id="invScale" type="range" min="65" max="130" step="5" value="90"><output id="invScaleVal">90%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Inventory Opacity</span></div>
+                <div class="setting-control"><input id="invOpacity" type="range" min="50" max="100" step="5" value="96"><output id="invOpacityVal">96%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Slot Outline Thickness</span></div>
+                <div class="setting-control"><input id="invSlotBorder" type="range" min="1" max="3" step="0.5" value="1"><output id="invSlotBorderVal">1.0 px</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Corner Roundness</span></div>
+                <div class="setting-control"><input id="invCornerRadius" type="range" min="0" max="10" step="1" value="4"><output id="invCornerRadiusVal">4 px</output></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M8 14h8"/></svg>
+                  <span>Virtual Keyboard Appearance</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                <div class="setting-label"><span>Keyboard Size</span></div>
+                <div class="setting-control"><input id="vkScale" type="range" min="65" max="125" step="5" value="90"><output id="vkScaleVal">90%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Keyboard Opacity</span></div>
+                <div class="setting-control"><input id="vkOpacity" type="range" min="40" max="100" step="5" value="92"><output id="vkOpacityVal">92%</output></div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Keyboard Position</span></div>
+                <div class="setting-control">
+                  <select id="vkPositionSelect" class="mc-select">
+                    <option value="bottom-right" selected>Bottom Right</option>
+                    <option value="bottom-center">Bottom Center</option>
+                    <option value="bottom-left">Bottom Left</option>
+                    <option value="top-right">Top Right</option>
+                    <option value="top-center">Top Center</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Keyboard Layout</span></div>
+                <div class="setting-control">
+                  <select id="vkLayoutSelect" class="mc-select">
+                    <option value="qwerty" selected>QWERTY</option>
+                    <option value="abc">Alphabetical (ABC)</option>
+                  </select>
+                </div>
+              </div>
+                <div class="setting-row">
+                <div class="setting-label"><span>Show Controller Hints</span></div>
+                <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="vkShowHintsToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="vkShowHintsToggleVal" class="mc-switch-state">On</span></label></div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- DEVELOPER MODE -->
+        <section class="settings-tab-panel" data-tab-panel="developer">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title">Developer Mode</h3>
+            <p class="settings-page-desc">Advanced overrides including player speed up to 100 and maximum render distance up to 400 chunks.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+                  <span>Player Speed &amp; Movement</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Player Speed (Max 100)</span></div>
+                  <div class="setting-control"><input id="speed" type="range" min="0.5" max="100" step="0.5" value="6"><output id="speedVal">6</output></div>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <span>Render Distance Override</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Maximum Render Distance (Max 400)</span></div>
+                  <div class="setting-control"><input id="maxRenderDistance" type="range" min="6" max="400" step="1" value="30"><output id="maxRenderDistanceVal">30 ch</output></div>
+                </div>
+              </div>
+              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Default is 30 chunks. Raising this toward 400 extends camera range and fog distance significantly and increases memory/GPU load.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-7 4 5 3-4 6 6"/><path d="M3 20h18"/></svg>
+                  <span>Procedural Terrain (Perlin Profile)</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-rows-grid">
+                <div class="setting-row">
+                  <div class="setting-label"><span>Terrain Generator Mode</span></div>
+                  <div class="setting-control">
+                    <select id="terrainModeSelect" class="settings-select" aria-label="Terrain Generator Mode">
+                      <option value="perlin">Perlin Profile (Sea 0)</option>
+                      <option value="classic">Classic Terraced (Sea 64)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Terrain Seed</span></div>
+                  <div class="setting-control" style="display:flex;gap:6px;align-items:center">
+                    <input id="terrainSeedInput" type="number" step="1" value="191943758" style="width:128px;padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.28);color:inherit;font-size:12px">
+                    <button id="terrainSeedRandBtn" type="button" class="settings-action-btn" style="padding:4px 10px;font-size:12px">Random</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Height Map (DefaultHeight)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainHeightmapToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainHeightmapToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Perlin Noise (Variation)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainPerlinToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainPerlinToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row" style="grid-column:1 / -1;border-right:0;flex-direction:column;align-items:stretch;gap:8px;padding-top:10px;padding-bottom:10px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <span style="font-size:12px;font-weight:600;opacity:.92">Height Profile Graph (Drag, Double-Click Add, Right-Click Remove)</span>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap">
+                      <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="reference" style="padding:3px 8px;font-size:11px">Reference</button>
+                      <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="flat_meadow" style="padding:3px 8px;font-size:11px">Meadow</button>
+                      <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="bold_cliffs" style="padding:3px 8px;font-size:11px">Cliffs</button>
+                      <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="shallow_islands" style="padding:3px 8px;font-size:11px">Islands</button>
+                      <button id="terrainProfileResetBtn" type="button" class="settings-action-btn" style="padding:3px 8px;font-size:11px">Reset</button>
+                    </div>
+                  </div>
+                  <canvas id="terrainProfileGraph" width="340" height="168" style="width:100%;height:168px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0d1318;display:block"></canvas>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 8px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px">
+                      <span id="terrainPointLabel" style="font-weight:600;opacity:.88;min-width:64px">Point #1</span>
+                      <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">X <input id="terrainPointX" type="number" min="0" max="1" step="0.01" value="0.00" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
+                      <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">Y <input id="terrainPointY" type="number" min="-16" max="32" step="0.5" value="-10" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
+                    </div>
+                    <div style="display:flex;gap:5px">
+                      <button id="terrainAddPointBtn" type="button" class="settings-action-btn" style="padding:3px 8px;font-size:11px">+ Add Point</button>
+                      <button id="terrainRemovePointBtn" type="button" class="settings-action-btn" style="padding:3px 8px;font-size:11px">Remove</button>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap">
+                    <span style="font-size:12px;font-weight:600;opacity:.92">FBM Perlin Noise (min..max) &amp; Cross-Section</span>
+                    <span id="terrainGraphStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Range -12..+27</span>
+                  </div>
+                  <canvas id="terrainNoiseGraph" width="340" height="210" style="width:100%;height:210px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0d1318;display:block"></canvas>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Height Profile Angle</span></div>
+                  <div class="setting-control" style="gap:6px">
+                    <input id="terrainCliffAngle" type="range" min="1" max="90" step="1" value="88" aria-label="Height Profile Angle Slider">
+                    <div style="display:inline-flex;align-items:center;gap:2px;background:#1f2025;border:1px solid #42444f;border-radius:5px;padding:0 6px;height:26px">
+                      <input id="terrainCliffAngleInput" type="number" min="1" max="90" step="1" value="88" aria-label="Height Profile Angle Degrees" style="width:42px;background:transparent;border:0;color:#f4f5f8;font-family:var(--st-font-mono);font-size:12px;font-weight:700;text-align:right;outline:none">
+                      <span style="font-family:var(--st-font-mono);font-size:12px;font-weight:700;opacity:.78">°</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Heightmap Rotation</span></div>
+                  <div class="setting-control" style="gap:6px">
+                    <input id="terrainMapRotation" type="range" min="0" max="360" step="1" value="0" aria-label="Heightmap Rotation Slider">
+                    <div style="display:inline-flex;align-items:center;gap:2px;background:#1f2025;border:1px solid #42444f;border-radius:5px;padding:0 6px;height:26px">
+                      <input id="terrainMapRotationInput" type="number" min="0" max="360" step="1" value="0" aria-label="Heightmap Rotation Degrees" style="width:44px;background:transparent;border:0;color:#f4f5f8;font-family:var(--st-font-mono);font-size:12px;font-weight:700;text-align:right;outline:none">
+                      <span style="font-family:var(--st-font-mono);font-size:12px;font-weight:700;opacity:.78">°</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>FBM Octaves</span></div>
+                  <div class="setting-control"><input id="terrainOctaves" type="range" min="1" max="6" step="1" value="3"><output id="terrainOctavesVal">3</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Noise Frequency</span></div>
+                  <div class="setting-control"><input id="terrainFrequency" type="range" min="0.005" max="0.06" step="0.001" value="0.026"><output id="terrainFrequencyVal">0.026</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>FBM Lacunarity</span></div>
+                  <div class="setting-control"><input id="terrainLacunarity" type="range" min="1.2" max="3.5" step="0.05" value="2.0"><output id="terrainLacunarityVal">2.00</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>FBM Persistence</span></div>
+                  <div class="setting-control"><input id="terrainPersistence" type="range" min="0.2" max="0.85" step="0.05" value="0.42"><output id="terrainPersistenceVal">0.42</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Detail Amplitude</span></div>
+                  <div class="setting-control"><input id="terrainAmplitude" type="range" min="0" max="16" step="0.5" value="3.5"><output id="terrainAmplitudeVal">3.5</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Terrain Scale</span></div>
+                  <div class="setting-control"><input id="terrainScale" type="range" min="0.25" max="4" step="0.05" value="1"><output id="terrainScaleVal">1.00×</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Cliff Sharpness</span></div>
+                  <div class="setting-control"><input id="terrainCliffSharpness" type="range" min="0" max="0.45" step="0.01" value="0"><output id="terrainCliffSharpnessVal">0.00</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Domain Warp</span></div>
+                  <div class="setting-control"><input id="terrainWarpStrength" type="range" min="0" max="48" step="1" value="4"><output id="terrainWarpStrengthVal">4</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Min Height Limit</span></div>
+                  <div class="setting-control"><input id="terrainMinHeight" type="range" min="-64" max="0" step="2" value="-16"><output id="terrainMinHeightVal">-16</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Max Height Limit</span></div>
+                  <div class="setting-control"><input id="terrainMaxHeight" type="range" min="6" max="128" step="2" value="32"><output id="terrainMaxHeightVal">32</output></div>
+                </div>
+              </div>
+              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Combines y = DefaultHeight(x, z) + perlin(x, z) with water below Y = 0 and sand underwater only. Toggle Height Map or Perlin Noise independently, click/drag profile points, and set any cliff angle (default 88°) or heightmap rotation.</p>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- 10. ABOUT -->
+        <section class="settings-tab-panel" data-tab-panel="about">
+          <div class="settings-page-head">
+            <h3 class="settings-page-title" data-i18n="tabAbout">About</h3>
+            <p class="settings-page-desc">Live game info, engine overview, control sheets, and settings reset.</p>
+          </div>
+          <div class="settings-sheet">
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span data-i18n="grpGameInfo">Game Info</span></span>
+              </div>
+              <div class="settings-gameinfo-grid">
+                <div class="settings-gameinfo-col">
+                  <span class="settings-gameinfo-k">Game Version:</span>
+                  <span class="settings-gameinfo-v" id="settingsInfoVersion">1.0.0</span>
+                </div>
+                <div class="settings-gameinfo-col">
+                  <span class="settings-gameinfo-k">FPS:</span>
+                  <span class="settings-gameinfo-v" id="settingsInfoFps">-- FPS</span>
+                </div>
+                <div class="settings-gameinfo-col">
+                  <span class="settings-gameinfo-k">Time:</span>
+                  <span class="settings-gameinfo-v settings-gameinfo-time" id="settingsInfoTime">
+                    <svg class="settings-time-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+                    <span id="settingsInfoTimeText">Day (09:50)</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+                  <span>About ISO ADVENTURE</span>
+                </span>
+                
+              </div>
+              <div class="settings-card-body">
+<div class="settings-info-grid">
+                <div class="settings-info-card">
+                  <strong>Voxel Wilds — iSO Adventure</strong>
+                  A browser-based isometric voxel sandbox engine with chunk streaming, dynamic shadows, day/night cycles, creative and survival modes, and full keyboard/controller support.
+                </div>
+                <div class="settings-info-card">
+                  <strong>Keyboard &amp; Mouse</strong>
+                  Move: WASD (2×W / Ctrl Sprint) · Sneak: Shift<br>
+                  Jump: Space · Fly: G · Inventory: R<br>
+                  Hotbar: 1–9 / Scroll · Mine / Place: Left / Right Click<br>
+                  Camera: Arrows / C Reset · Chat: T / / · Settings: P
+                </div>
+                <div class="settings-info-card">
+                  <strong>Controller</strong>
+                  Move: Left Stick · Cursor: Right Stick (R3 center)<br>
+                  D-Pad: Left=Chat · Right=Info · Up=Sprint · Down=Torch<br>
+                  Sneak: A · Jump / 2×Fly: B · Hotbar: Tap/Hold L1 / R1<br>
+                  Mine / Place: L2 / R2 · Inv: X · Mining: Y · Settings: Select
+                </div>
+              </div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head">
+                <span class="settings-group-header-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span data-i18n="grpReset">Reset Settings</span>
+                </span>
+              </div>
+              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+                <button id="resetSettingsBtn" class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>Reset All Settings</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+   </div>
+  </div>
+
+  <div id="inventory" class="inv-overlay" role="dialog" aria-modal="true" aria-label="Inventory" hidden>
+    <div id="invShell" class="inv-shell">
+      <span class="inv-rivet inv-rivet--tl" aria-hidden="true"></span>
+      <span class="inv-rivet inv-rivet--tr" aria-hidden="true"></span>
+      <span class="inv-rivet inv-rivet--bl" aria-hidden="true"></span>
+      <span class="inv-rivet inv-rivet--br" aria-hidden="true"></span>
+      
+
+            <section id="invCreativePanel" class="inv-panel inv-creative-panel" aria-label="Creative Inventory">
+        <div id="invCreativeTabs" class="inv-creative-tabs" role="tablist" aria-label="Item Categories"></div>
+        <div class="inv-creative-head">
+          <div class="inv-creative-searchbox">
+            <svg class="inv-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>
+            </svg>
+            <input id="invCreativeSearch" class="inv-creative-search" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Search blocks &amp; items…" aria-label="Search blocks and items">
+            <button id="invSearchClear" class="inv-search-clear" type="button" title="Clear search" aria-label="Clear search" hidden>✕</button>
+          </div>
+          <button id="invAllResetBtn" class="inv-creative-toolbtn" type="button" title="Show All Blocks &amp; Items" aria-label="Show All Blocks &amp; Items"></button>
+          
+        </div>
+        <div class="inv-creative-grid-wrap">
+          <div id="invCreativeGrid" class="inv-creative-grid" role="grid" aria-label="Creative Item Catalog"></div>
+        </div>
+        
+      </section>
+
+      <div id="invPanel" class="inv-panel">
+        <div class="inv-top">
+          <div id="invPlayerBox" class="inv-player-box" aria-label="Player Preview">
+            <canvas id="invPlayerCanvas"></canvas>
+          </div>
+          <div id="invArmorCol" class="inv-armor-col" aria-label="Armor Slots"></div>
+          <div class="inv-craft-area" aria-label="Crafting">
+            <div id="invCraftGrid" class="inv-craft-grid" aria-label="Crafting Grid"></div>
+            <svg class="inv-craft-arrow" viewBox="0 0 22 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path d="M0 6h12V1h2v1h2v1h2v1h2v2h2v4h-2v2h-2v1h-2v1h-2v1h-2v-5H0z"/>
+            </svg>
+            <div id="invCraftOutput" class="inv-craft-output" aria-label="Crafting Output"></div>
+          </div>
+        </div>
+        <div id="invMainGrid" class="inv-grid-main" aria-label="Inventory Storage"></div>
+        <div id="invHotbarGrid" class="inv-grid-hotbar" role="listbox" aria-label="Hotbar"></div>
+      </div>
+    </div>
+  </div>
+  <div id="invCursorItem" class="inv-cursor-item" hidden aria-hidden="true"></div>
+  <div id="invTooltip" class="inv-tooltip" hidden aria-hidden="true"></div>
+  <div id="cross"><span class="ch-o"></span><span class="cv-o"></span><span class="ch"></span><span class="cv"></span><div id="touchHoldBar" aria-hidden="true"><div id="touchHoldBarFill"></div></div></div>
+  <div id="gpCursor" aria-hidden="true"></div>
+  <div id="hotbarWrap" aria-label="Hotbar">
+    <div id="hotbarItemLabel" class="hotbar-item-label" aria-hidden="true"></div>
+    <div id="survivalBars" class="survival-bars" aria-label="Health and Hunger"></div>
+    <div id="hotbar" role="listbox" aria-label="Hotbar Slots"></div>
+  </div>
+  <div id="touchControls" aria-label="Mobile Touch Controls">
+    <div class="touch-part touch-util-bar" data-touch-part="utils" data-touch-label="Top Bar" role="toolbar" aria-label="Quick Actions">
+      <button type="button" class="touch-btn" data-touch-util="mining" aria-label="Toggle Mining Mode" title="Mining View">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5l4 4"/><path d="M4 20l11-11"/><path d="M7 4c4.5 0 9 1.5 13 5.5-2.5.5-4.5 1.5-6 3l-2.5-2.5c1.5-1.5 2.5-3.5 3-6"/></svg>
+      </button>
+      <button type="button" class="touch-btn" data-touch-util="chat" aria-label="Open Chat" title="Chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button type="button" class="touch-btn" data-touch-util="reset-cam" aria-label="Reset Camera" title="Reset Camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button type="button" class="touch-btn" data-touch-util="settings" aria-label="Menu / Settings" title="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+    </div>
+
+    <div class="touch-part touch-move-zone" data-touch-part="move" data-touch-label="Movement Pad">
+      <div id="touchJoystick" class="touch-joystick" role="application" aria-label="Movement Joystick">
+        <div class="touch-joystick-ring" aria-hidden="true"></div>
+        <div class="touch-joystick-arrows" aria-hidden="true">
+          <span class="ja-u"></span><span class="ja-d"></span><span class="ja-l"></span><span class="ja-r"></span>
+        </div>
+        <div id="touchJoystickKnob" class="touch-joystick-knob" aria-hidden="true"></div>
+      </div>
+      <div id="touchDpad" class="touch-dpad" role="application" aria-label="Directional Pad">
+        <div class="touch-btn touch-dpad-btn touch-dpad-up" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 6l7 10H5z"/></svg></div>
+        <div class="touch-btn touch-dpad-btn touch-dpad-left" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 12l10-7v14z"/></svg></div>
+        <div class="touch-dpad-center" aria-hidden="true"></div>
+        <div class="touch-btn touch-dpad-btn touch-dpad-right" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 12L8 5v14z"/></svg></div>
+        <div class="touch-btn touch-dpad-btn touch-dpad-down" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 18l-7-10h14z"/></svg></div>
+      </div>
+    </div>
+
+    <div class="touch-part touch-part-sprint" data-touch-part="sprint" data-touch-label="Sprint (D-Pad)">
+      <button type="button" class="touch-btn touch-btn--small touch-btn--sprint" data-touch-action="sprint" aria-label="Toggle Sprint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l-2 5 4 2-2 5"/><path d="M6 16l4-2"/><path d="M17 19l-3-3"/></svg>
+        <span class="touch-btn-label">Run</span>
+      </button>
+    </div>
+
+    <div class="touch-part touch-part-sneak" data-touch-part="sneak" data-touch-label="Sneak / Down">
+      <button type="button" class="touch-btn touch-btn--sneak" data-touch-action="sneak" aria-label="Sneak or Fly Down">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        <span class="touch-btn-label">Sneak</span>
+      </button>
+    </div>
+
+    <div class="touch-part touch-part-jump" data-touch-part="jump" data-touch-label="Jump / Up">
+      <button type="button" class="touch-btn touch-btn--jump" data-touch-action="jump" aria-label="Jump or Double-Tap to Fly">
+        <svg class="touch-icon touch-icon--jump" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>
+        <svg class="touch-icon touch-icon--flyup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 14l-6-6-6 6"/><path d="M18 19l-6-6-6 6"/></svg>
+        <span class="touch-btn-label">Jump</span>
+      </button>
+    </div>
+  </div>
+  <div id="touchLayoutBackdrop" aria-hidden="true"></div>
+  <div id="touchLayoutEditor" role="dialog" aria-label="Customize Touch Controls" hidden>
+    <div class="tle-head">
+      <div class="tle-title">
+        <span class="tle-badge" id="tleSelectedLabel">Movement Pad</span>
+        <span class="tle-hint">Drag any control to move</span>
+      </div>
+      <div class="tle-actions">
+        <button type="button" class="tle-btn" id="tleResetOneBtn" title="Reset selected control">Reset</button>
+        <button type="button" class="tle-btn" id="tleResetAllBtn" title="Reset all controls">Reset All</button>
+        <button type="button" class="tle-btn tle-btn--cancel" id="tleCancelBtn">Cancel</button>
+        <button type="button" class="tle-btn tle-btn--done" id="tleDoneBtn">Save</button>
+      </div>
+    </div>
+    <div class="tle-sliders">
+      <label class="tle-slider-row">
+        <span>Size</span>
+        <input id="tleSizeSlider" type="range" min="60" max="160" step="5" value="100">
+        <output id="tleSizeVal">100%</output>
+      </label>
+      <label class="tle-slider-row">
+        <span>Opacity</span>
+        <input id="tleOpacitySlider" type="range" min="25" max="100" step="5" value="80">
+        <output id="tleOpacityVal">80%</output>
+      </label>
+    </div>
+  </div>
+  <div id="pauseMenu" class="pause-overlay" role="dialog" aria-modal="true" aria-label="Game Menu" hidden>
+    <div class="pause-layout">
+      <div class="pause-left">
+        <div class="pause-brand">
+          <h2 class="pause-title">Voxel Wilds</h2>
+          <p class="pause-sub">Paused</p>
+        </div>
+        <div class="pause-actions" id="pauseMainActions">
+          <button type="button" class="pause-btn pause-btn--primary" id="pauseResumeBtn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <span>Resume Game</span>
+          </button>
+          <button type="button" class="pause-btn" id="pauseSettingsBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Settings</span>
+          </button>
+          <button type="button" class="pause-btn" id="pauseSkinBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+            <span>Skin</span>
+          </button>
+          <button type="button" class="pause-btn pause-btn--danger" id="pauseQuitBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+            <span>Save &amp; Quit</span>
+          </button>
+        </div>
+        <div class="pause-skin-panel" id="pauseSkinPanel" hidden>
+          <div class="pause-skin-head">
+            <button type="button" class="pause-skin-back" id="pauseSkinBackBtn" aria-label="Back to menu">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+              <span>Back</span>
+            </button>
+            <span class="pause-skin-title">Player Skin</span>
+          </div>
+          <div class="pause-skin-choices" id="pauseSkinChoices">
+            <button type="button" class="pause-skin-card" id="skinClassicBtn">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+              <span class="pause-skin-meta">
+                <strong>Classic Skin</strong>
+                <small>Default Voxel Explorer</small>
+              </span>
+            </button>
+            <button type="button" class="pause-skin-card" id="skinUploadBtn">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span class="pause-skin-meta">
+                <strong>Upload Skin</strong>
+                <small>64×64 or 64×32 PNG</small>
+              </span>
+            </button>
+            <input id="skinFileInput" type="file" accept=".png,image/png" hidden>
+          </div>
+          <div id="pauseSkinStatus" class="pause-skin-status" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="pause-right">
+        <div class="pause-player-card">
+          <div class="pause-player-stage" id="pausePlayerStage" aria-label="Player Preview">
+            <canvas id="pausePlayerCanvas"></canvas>
+          </div>
+          <div class="pause-player-meta">
+            <div class="pause-player-name" id="pausePlayerName">Explorer</div>
+            <div class="pause-player-mode" id="pausePlayerMode">Creative</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="deathScreen" class="death-overlay" role="dialog" aria-modal="true" aria-labelledby="deathTitle" hidden>
+    <div class="death-card">
+      <h2 id="deathTitle" class="death-title">You Died!</h2>
+      <p id="deathReasonText" class="death-reason">Fell from a high place</p>
+      <button type="button" id="respawnBtn" class="pause-btn pause-btn--primary death-respawn-btn">Respawn</button>
+    </div>
+  </div>
+  <div id="start"><div id="startPanel"><div id="loadStatus">Preparing world… 0%</div><button id="play" type="button" disabled>Loading world…</button></div></div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

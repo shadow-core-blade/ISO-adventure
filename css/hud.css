@@ -1,0 +1,418 @@
+#hud{
+  position:fixed;
+  top:12px;
+  left:12px;
+  padding:calc(5px * var(--hud-scale)) calc(11px * var(--hud-scale));
+  background:rgba(28,34,28,.72);
+  border:1px solid rgba(14,18,14,.32);
+  border-radius:calc(7px * var(--hud-scale));
+  backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:blur(3px);
+  line-height:1.3;
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  font-size:calc(var(--ui-font-size) * var(--hud-scale));
+  opacity:var(--hud-opacity);
+  color:#f4f7f4;
+  text-shadow:0 1px 1px rgba(0,0,0,.35);
+  box-shadow:0 2px 6px rgba(0,0,0,.18);
+  z-index:3;
+  pointer-events:none;
+  transition:color .16s ease,background-color .16s ease,border-color .16s ease;
+}
+body.hud-theme-dark-grey #hud{
+  color:#f4f6f8;
+  background:rgba(46,50,54,.74);
+  border-color:rgba(20,24,28,.38);
+}
+body.hud-theme-grey #hud{
+  color:#f8fafc;
+  background:rgba(98,104,110,.76);
+  border-color:rgba(28,32,36,.38);
+  text-shadow:0 1px 2px rgba(0,0,0,.40);
+}
+#stats{
+  pointer-events:none;
+  font-variant-numeric:tabular-nums;
+  font-weight:500;
+  letter-spacing:.01em;
+  white-space:pre;
+}
+
+/* ===== Comprehensive Game Info Overlay (D-Pad Right / F3) ===== */
+.debug-info{
+  position:fixed;
+  top:10px;
+  left:10px;
+  right:10px;
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:10px;
+  z-index:6;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+  font-family:ui-monospace,'Cascadia Mono','Consolas','Liberation Mono',monospace;
+  font-size:11px;
+  line-height:1.38;
+  font-variant-numeric:tabular-nums;
+  color:#f4f7fb;
+}
+.debug-info[hidden]{display:none!important}
+body.settings-open .debug-info,
+body.inventory-open .debug-info{display:none!important}
+.debug-col{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  max-width:49%;
+}
+.debug-col--right{
+  align-items:flex-end;
+  text-align:right;
+}
+.debug-line{
+  padding:1px 6px;
+  background:rgba(20,25,33,.74);
+  border-left:2px solid rgba(232,237,244,.32);
+  border-radius:2px;
+  text-shadow:0 1px 1px rgba(0,0,0,.75);
+  white-space:pre;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:100%;
+}
+.debug-col--right .debug-line{
+  border-left:0;
+  border-right:2px solid rgba(232,237,244,.32);
+}
+.debug-line--head{
+  background:rgba(51,59,73,.88);
+  border-color:#f4f6f1!important;
+  color:#ffffff;
+  font-weight:700;
+}
+.debug-line--hi{color:#8ff596}
+.debug-line--warn{color:#ffd97d}
+body.hud-theme-dark-grey .debug-line{background:rgba(34,38,44,.78)}
+body.hud-theme-grey .debug-line{background:rgba(70,76,84,.82)}
+body.debug-info-open #hud{display:none!important}
+@media(max-width:650px){
+  .debug-info{font-size:8.5px;line-height:1.28;top:6px;left:6px;right:6px;gap:6px}
+  .debug-line{padding:1px 4px}
+}
+
+/* ===== 10-Item Compact Beveled Slate Voxel Hotbar (Big Slots, Small Bar) ===== */
+#hotbarWrap{
+  --bar-scale:var(--hud-scale);
+  position:fixed;
+  left:50%;
+  bottom:12px;
+  transform:translateX(-50%);
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  gap:5px;
+  z-index:4;
+  opacity:var(--hud-opacity);
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+body.game-active #hotbarWrap{display:flex}
+body.settings-open #hotbarWrap,
+body.death-open #hotbarWrap{display:none}
+
+/* Survival Hearts & Hunger Bars above Hotbar */
+.survival-bars{
+  display:none;
+  width:100%;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:1px 2px;
+}
+body.game-active.survival-mode .survival-bars{
+  display:flex;
+}
+.vital-row{
+  display:flex;
+  align-items:center;
+  gap:calc(1.5px * var(--bar-scale));
+}
+.vital-icon{
+  width:calc(14px * var(--bar-scale));
+  height:calc(14px * var(--bar-scale));
+  min-width:10px;
+  min-height:10px;
+  display:block;
+  flex-shrink:0;
+}
+.vital-icon svg{
+  width:100%;
+  height:100%;
+  display:block;
+}
+.vital-icon .v-bg{fill:#14171d;stroke:#0a0c10;stroke-width:1.4}
+.vital-icon.is-heart .v-fill{fill:#e53935}
+.vital-icon.is-heart .v-hi{fill:#ff8a80}
+.vital-icon.is-hunger .v-fill{fill:#d9822b}
+.vital-icon.is-hunger .v-hi{fill:#f3b45a}
+.vital-icon.is-hunger .v-bone{fill:#e8dfd1}
+.vital-icon.is-empty .v-fill,
+.vital-icon.is-empty .v-hi{opacity:0}
+.vital-icon.is-half .v-fill-right,
+.vital-icon.is-half .v-hi-right{opacity:0}
+.vital-icon.is-empty .v-bone{opacity:.45}
+
+#hotbar{
+  position:relative;
+  display:inline-flex;
+  align-items:stretch;
+  gap:0;
+  padding:2px;
+  background:#2a303a;
+  border:1.5px solid #0d1014;
+  border-radius:var(--hotbar-radius);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.18),
+    inset 0 -1px 0 rgba(0,0,0,.45),
+    0 3px 0 rgba(0,0,0,.22),
+    0 6px 14px rgba(0,0,0,.24);
+  pointer-events:auto;
+  overflow:hidden;
+  image-rendering:pixelated;
+  transition:border-radius .12s ease,border-color .14s ease,box-shadow .14s ease;
+}
+#hotbar::before{
+  content:'';
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  height:1.5px;
+  background:linear-gradient(90deg,#707a8d 0%,#636d80 12%,#636d80 88%,#525b6b 100%);
+  pointer-events:none;
+  z-index:5;
+}
+#hotbar::after{
+  content:'';
+  position:absolute;
+  bottom:0;
+  left:0;
+  right:0;
+  height:1.5px;
+  background:#14171d;
+  pointer-events:none;
+  z-index:5;
+}
+
+.hotbar-slot{
+  position:relative;
+  box-sizing:border-box;
+  width:min(calc(40px * var(--bar-scale)), calc((var(--view-w, 100vw) - 24px) / 10));
+  height:min(calc(40px * var(--bar-scale)), calc((var(--view-w, 100vw) - 24px) / 10));
+  padding:0;
+  margin:0;
+  background:transparent;
+  border:0;
+  border-right:1px solid rgba(10,13,18,.78);
+  border-radius:0;
+  display:block;
+  cursor:pointer;
+  flex-shrink:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.hotbar-slot:last-child{
+  border-right:0;
+}
+.hotbar-slot:focus-visible{
+  outline:2px solid #9ff7a5;
+  outline-offset:-2px;
+  z-index:6;
+}
+
+/* Active held item toast above hotbar */
+.hotbar-item-label{
+  padding:2px 9px;
+  background:rgba(16,20,26,.8);
+  border:1px solid rgba(232,237,244,.28);
+  border-radius:4px;
+  color:#f4f7fb;
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  font-size:max(10px, calc(12px * var(--bar-scale)));
+  font-weight:700;
+  letter-spacing:.02em;
+  text-shadow:0 1px 1px rgba(0,0,0,.75);
+  opacity:0;
+  transform:translateY(4px);
+  transition:opacity .16s ease,transform .16s ease;
+  pointer-events:none;
+  white-space:nowrap;
+}
+.hotbar-item-label.is-visible{
+  opacity:1;
+  transform:translateY(0);
+}
+
+/* Full-bleed recessed glass pocket well (big slot interior inside small bar) */
+.hotbar-well{
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:100%;
+  box-sizing:border-box;
+  background:rgba(14,19,20,var(--hotbar-slot-alpha));
+  border:0;
+  border-radius:0;
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(0,0,0,.48),
+    inset -1px -1px 0 rgba(120,134,156,.26);
+  transition:background-color .09s ease,box-shadow .09s ease;
+}
+.hotbar-item-icon{
+  width:85%;
+  height:85%;
+  object-fit:contain;
+  image-rendering:pixelated;
+  pointer-events:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.45));
+  transition:transform .1s ease;
+}
+.hotbar-slot.is-selected .hotbar-item-icon{
+  transform:scale(1.06);
+}
+.hotbar-item-count{
+  position:absolute;
+  right:2px;
+  bottom:1px;
+  font-family:ui-monospace,'Cascadia Mono','Consolas',monospace;
+  font-size:max(9px, calc(10px * var(--bar-scale)));
+  font-weight:800;
+  line-height:1;
+  color:#ffffff;
+  text-shadow:1px 1px 0 #090b0f,-1px 0 0 #090b0f,0 1px 0 #090b0f;
+  pointer-events:none;
+  font-variant-numeric:tabular-nums;
+}
+.hotbar-slot:hover .hotbar-well{
+  background:rgba(22,29,31,var(--hotbar-slot-alpha-hover));
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(0,0,0,.38),
+    inset -1px -1px 0 rgba(160,174,196,.38);
+}
+
+/* Selected Slot: Crisp bright off-white square highlight inside compact frame */
+.hotbar-slot.is-selected{
+  z-index:3;
+}
+.hotbar-slot.is-selected .hotbar-well{
+  background:rgba(16,22,24,var(--hotbar-slot-alpha-sel));
+  box-shadow:
+    inset 0 0 0 2px #f4f6f1,
+    inset 0 0 0 3px rgba(10,13,16,.52),
+    0 0 6px rgba(255,255,255,.22);
+}
+.hotbar-slot--inv .hotbar-well{
+  color:#f4f6f1;
+  background:rgba(28,35,44,var(--hotbar-slot-alpha));
+}
+.hotbar-inv-icon{
+  width:58%;
+  height:58%;
+  pointer-events:none;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.55));
+}
+.hotbar-slot--inv:active .hotbar-inv-icon{
+  transform:scale(.92);
+}
+
+/* Dark Grey Theme */
+body.hud-theme-dark-grey #hotbar{
+  background:#383c43;
+  border-color:#14171a;
+}
+body.hud-theme-dark-grey #hotbar::before{
+  background:linear-gradient(90deg,#808792 0%,#727882 12%,#727882 88%,#60666f 100%);
+}
+body.hud-theme-dark-grey #hotbar::after{
+  background:#1d2025;
+}
+body.hud-theme-dark-grey .hotbar-slot{
+  border-right-color:rgba(18,20,24,.78);
+}
+body.hud-theme-dark-grey .hotbar-well{
+  background:rgba(30,33,38,var(--hotbar-slot-alpha));
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(0,0,0,.44),
+    inset -1px -1px 0 rgba(145,152,165,.28);
+}
+body.hud-theme-dark-grey .hotbar-slot:hover .hotbar-well{
+  background:rgba(40,44,50,var(--hotbar-slot-alpha-hover));
+}
+body.hud-theme-dark-grey .hotbar-slot.is-selected .hotbar-well{
+  background:rgba(32,36,41,var(--hotbar-slot-alpha-sel));
+  box-shadow:
+    inset 0 0 0 2px #f6f8fa,
+    inset 0 0 0 3px rgba(14,17,20,.50),
+    0 0 6px rgba(255,255,255,.2);
+}
+
+/* Grey Theme */
+body.hud-theme-grey #hotbar{
+  background:#626872;
+  border-color:#23272c;
+}
+body.hud-theme-grey #hotbar::before{
+  background:linear-gradient(90deg,#b7bcc4 0%,#a6abb3 12%,#a6abb3 88%,#9298a1 100%);
+}
+body.hud-theme-grey #hotbar::after{
+  background:#34383f;
+}
+body.hud-theme-grey .hotbar-slot{
+  border-right-color:rgba(35,39,44,.75);
+}
+body.hud-theme-grey .hotbar-well{
+  background:rgba(66,70,76,var(--hotbar-slot-alpha));
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(0,0,0,.36),
+    inset -1px -1px 0 rgba(210,216,226,.34);
+}
+body.hud-theme-grey .hotbar-slot:hover .hotbar-well{
+  background:rgba(78,84,90,var(--hotbar-slot-alpha-hover));
+}
+body.hud-theme-grey .hotbar-slot.is-selected .hotbar-well{
+  background:rgba(70,75,82,var(--hotbar-slot-alpha-sel));
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 3px rgba(20,23,27,.42),
+    0 0 6px rgba(255,255,255,.25);
+}
+
+@media(max-width:650px), (max-height:480px){
+  #hud{
+    padding:calc(4px * var(--hud-scale)) calc(9px * var(--hud-scale));
+    font-size:calc(var(--ui-font-size) * var(--hud-scale) * .88);
+  }
+  #hotbarWrap{bottom:max(8px, env(safe-area-inset-bottom, 0px))}
+  .hotbar-slot{
+    width:min(calc(36px * var(--bar-scale)), calc((var(--view-w, 100vw) - 20px) / 10));
+    height:min(calc(36px * var(--bar-scale)), calc((var(--view-w, 100vw) - 20px) / 10));
+  }
+  .hotbar-item-icon{width:86%;height:86%}
+  .hotbar-inv-icon{width:58%;height:58%}
+}
+
+#underwaterTint{
+  position:fixed;
+  inset:0;
+  z-index:2;
+  pointer-events:none;
+  opacity:0;
+  background:radial-gradient(circle at 50% 40%, rgba(64,158,176,.24) 0%, rgba(24,86,108,.50) 100%);
+  transition:opacity .12s ease-out;
+}
+

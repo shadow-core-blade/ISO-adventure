@@ -1,0 +1,10 @@
+{
+  "name": "Voxel Wilds — iSO Adventure",
+  "short_name": "Voxel Wilds",
+  "description": "A browser-based isometric voxel adventure game.",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#16191e",
+  "theme_color": "#16191e"
+}
