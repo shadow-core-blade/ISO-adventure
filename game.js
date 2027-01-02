@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {settings,OPT_PRESETS,saveSettings,setSettingsDraftMode,resetSettings,createStarterInventorySlots,DEFAULT_KEYBINDS,DEFAULT_CONTROLLER_BINDS} from './js/settings.js';
-import {hash,smooth,noise,height,biome,WORLD_SEED,hydrologyAt,staticWaterAt,isSubmergedSandAt,terrainBlockCodeAt,collectChunkBiomeProps,isCaveAt,hasExposedCaveInColumn,BIOME_ID,BIOME_LABEL,BIOME_RARITY,WATER_KIND,NO_WATER_TOP,DEFAULT_TERRAIN_CONFIG,setTerrainConfig,getTerrainConfig,getTerrainConfigVersion,getSeaLevel} from './js/terrain.js';
+import {hash,smooth,noise,height,biome,WORLD_SEED,hydrologyAt,staticWaterAt,isSubmergedSandAt,terrainBlockCodeAt,BIOME_ID,BIOME_LABEL,BIOME_RARITY,WATER_KIND,NO_WATER_TOP,DEFAULT_TERRAIN_CONFIG,setTerrainConfig,getTerrainConfig,getTerrainConfigVersion,getSeaLevel} from './js/terrain.js';
 import {createTerrainGraphs} from './js/terrain-graph.js';
 import {loadPlayerModel,normalizeSkinFileToDataUrl} from './js/player-model.js';
 import {SURVIVAL_MAX_HP,SURVIVAL_MAX_HUNGER,getFoodStats,calcFallDamage,getVitalIconStates,eatFoodState,stepSurvivalNeeds} from './js/survival.js';
@@ -46,11 +46,11 @@ function buildTerrainConfigFromSettings(){
   minHeight:minH,
   maxHeight:maxH,
   seaLevel:0,
-  cavesEnabled:settings.terrainCavesEnabled!==false,
+  cavesEnabled:false,
   erosionEnabled:settings.terrainErosionEnabled!==false,
   riversEnabled:settings.terrainRiversEnabled!==false,
   cliffStyle:settings.terrainCliffStyle==='stone'?'stone':'dirt',
-  biomeMapSpan:[1600,3400,5600].includes(Number(settings.terrainBiomeMapSpan))?Number(settings.terrainBiomeMapSpan):3400
+  biomeMapSpan:[6000,12000,20000].includes(Number(settings.terrainBiomeMapSpan))?Number(settings.terrainBiomeMapSpan):12000
  };
 }
 setTerrainConfig(buildTerrainConfigFromSettings());
@@ -1113,11 +1113,11 @@ function applyFov(){
  cullDirty=true;
 }
 const player=new THREE.Vector3(0,35,0),keys={};
-const PLAYER_RADIUS=.16,PLAYER_BOTTOM=1.25,PLAYER_TOP=.25;
+const PLAYER_RADIUS=.18,PLAYER_BOTTOM=.95,PLAYER_TOP=.25;
 let groundProbeDirty=true,cachedGroundTop=MIN_Y;
 let gpCap=NaN,gpFloorX=0,gpFloorZ=0,gpMinX=0,gpMaxX=0,gpMinZ=0,gpMaxZ=0;
 const avatar=new THREE.Group();
-const shadow=new THREE.Mesh(new THREE.CircleGeometry(.62,20),new THREE.MeshBasicMaterial({color:0x172316,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide}));
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.52,20),new THREE.MeshBasicMaterial({color:0x172316,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide}));
 shadow.userData.segs=20;
 shadow.rotation.x=-Math.PI/2;shadow.renderOrder=1;shadow.layers.set(1);worldRoot.add(shadow);
 function applyShadowCircleDetail(){
@@ -1126,7 +1126,7 @@ function applyShadowCircleDetail(){
  if(shadow.userData.segs===segs)return;
  shadow.userData.segs=segs;
  const old=shadow.geometry;
- shadow.geometry=new THREE.CircleGeometry(.62,segs);
+ shadow.geometry=new THREE.CircleGeometry(.52,segs);
  if(old)old.dispose();
 }
 let playerModel=null,playerFacingYaw=cameraYaw,playerTargetFacingYaw=cameraYaw,playerMoveSpeed=0;
@@ -1349,25 +1349,10 @@ function buildFastTerrainChunk(cx,cz){
    if(info.waterTop!==NO_WATER_TOP&&x>=0&&x<CH&&z>=0&&z<CH)anySyncWater=true;
    syncSurfGrid[gi]=info.surfaceCode??(info.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);
    syncBiomeIdGrid[gi]=info.biomeId??BIOME_ID.PLAIN;
-   syncMtnMaskGrid[gi]=info.mtnMask||0;
-  }
- }
- const cfg=getTerrainConfig();
- if(cfg.cavesEnabled!==false){
-  for(let lx=0;lx<CH;lx+=2){
-   const row=(lx+1)*stride;
-   for(let lz=0;lz<CH;lz+=2){
-    const gi=row+lz+1;
-    if(hasExposedCaveInColumn(x0+lx,z0+lz,heights[gi],syncMtnMaskGrid[gi]))return null;
-   }
+   syncMtnMaskGrid[gi]=0;
   }
  }
  syncPropMap.clear();syncPropHalo.clear();syncPropLen=0;
- collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
-  syncPropMap.set(key(px,py,pz),pc);
-  if(syncPropLen+4>syncPropBuf.length){const nb=new Int32Array(syncPropBuf.length*2);nb.set(syncPropBuf);syncPropBuf=nb;}
-  syncPropBuf[syncPropLen++]=px;syncPropBuf[syncPropLen++]=py;syncPropBuf[syncPropLen++]=pz;syncPropBuf[syncPropLen++]=pc;
- },(hx,hy,hz)=>{syncPropHalo.add(key(hx,hy,hz));});
 
  let vCount=0,iCount=0,eCount=0;
  const emitQuad=(x0p,y0p,z0p,x1p,y1p,z1p,x2p,y2p,z2p,x3p,y3p,z3p,nx,ny,nz,cr,cg,cb,a0,a1,a2,a3,sl)=>{
@@ -1471,11 +1456,10 @@ function buildFastTerrainChunk(cx,cz){
    }
    if(simpleCliffs){emitBand(lo,top,isSplitTopType(sType)?colors.dirt:(colors[sType]||colors.dirt));return}
    const stoneTop=h-3;
-   if(lo<stoneTop)emitBand(lo,stoneTop,(bid===BIOME_ID.MOUNTAIN)?(colors.alpine_stone||colors.stone):colors.stone);
+   if(lo<stoneTop)emitBand(lo,stoneTop,colors.stone);
    const dirtStart=Math.max(lo,stoneTop);
    if(isSplitTopType(sType)){
-    const underCol=(sType==='snow'&&bid===BIOME_ID.MOUNTAIN)?(colors.alpine_stone||colors.stone):colors.dirt;
-    if(dirtStart<h+.75)emitBand(dirtStart,h+.75,underCol);
+    if(dirtStart<h+.75)emitBand(dirtStart,h+.75,colors.dirt);
     emitBand(h+.75,top,colors[sType]||colors.grass);
     return;
    }
@@ -1672,8 +1656,7 @@ function build(cx,cz){
 const x0=cx*CH,z0=cz*CH,hs=new Int16Array((CH+2)*(CH+2)),bs=new Uint8Array((CH+2)*(CH+2)),sGrid=new Uint8Array((CH+2)*(CH+2)),bGrid=new Uint8Array((CH+2)*(CH+2)),wtGrid=new Int16Array((CH+2)*(CH+2)),mmGrid=new Float32Array((CH+2)*(CH+2));
 const idx=(x,z)=>(x+1)*(CH+2)+(z+1);
 for(let x=-1;x<=CH;x++)for(let z=-1;z<=CH;z++){let wx=x0+x,wz=z0+z,inf=hydrologyAt(wx,wz),gi=idx(x,z);hs[gi]=inf.h;bs[gi]=inf.isSand?1:0;sGrid[gi]=inf.surfaceCode??(inf.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);bGrid[gi]=inf.biomeId??BIOME_ID.PLAIN;wtGrid[gi]=inf.waterTop;mmGrid[gi]=inf.mtnMask||0}
-const cfg=getTerrainConfig();
-const cavesOn=cfg.cavesEnabled!==false;
+const cavesOn=false;
 const propMap=new Map(),editTops=new Map(),editedCandidateYs=new Map(),emissiveSources=[];
 const addCand=(wx,wy,wz)=>{
  if(wx<x0||wx>=x0+CH||wz<z0||wz>=z0+CH)return;
@@ -1681,13 +1664,6 @@ const addCand=(wx,wy,wz)=>{
  if(!ys){ys=new Set();editedCandidateYs.set(candidateColumn,ys)}
  ys.add(wy);
 };
-collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
- const pName=CODE_TO_BLOCK[pc];
- if(!pName)return;
- propMap.set(key(px,py,pz),pName);
- addCand(px,py,pz);
- if(!NON_SOLID_BLOCKS.has(pName)){const ck=colKey(px,pz);editTops.set(ck,Math.max(editTops.get(ck)??(MIN_Y-1),py))}
-});
 const typeAt=(x,y,z)=>{
  const k=key(x,y,z);
  if(edits.has(k))return edits.get(k);
@@ -1695,12 +1671,10 @@ const typeAt=(x,y,z)=>{
  let lx=x-x0,lz=z-z0;
  if(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH){
   let i=idx(lx,lz),h=hs[i];
-  if(y>h){const pv=propMap.get(k);return pv||null}
-  if(cavesOn&&isCaveAt(x,y,z,h,mmGrid[i]))return null;
+  if(y>h)return null;
   if(y===h)return CODE_TO_BLOCK[sGrid[i]]||'grass';
   const bid=bGrid[i];
   if(bid===BIOME_ID.SAND)return y>h-4?'sand':y>h-10?'sandstone':'stone';
-  if(bid===BIOME_ID.MOUNTAIN&&(h>=cfg.seaLevel+14||sGrid[i]===BLOCK_TYPE_CODE.alpine_stone))return 'alpine_stone';
   if(wtGrid[i]!==NO_WATER_TOP&&wtGrid[i]>h)return y>=h-1?'sand':'stone';
   if(y>h-4)return 'dirt';
   return 'stone';
@@ -1728,9 +1702,6 @@ for(let x=0;x<CH;x++)for(let z=0;z<CH;z++){
  const candidates=new Set([MIN_Y,baseH,h]);
  for(const nh of [hs[idx(x+1,z)],hs[idx(x-1,z)],hs[idx(x,z+1)],hs[idx(x,z-1)]]){
   for(let y=Math.max(MIN_Y,nh+1);y<=h;y++)candidates.add(y);
- }
- if(cavesOn&&hasExposedCaveInColumn(wx,wz,baseH,mmGrid[idx(x,z)])){
-  for(let y=Math.max(MIN_Y,baseH-9);y<=baseH;y++)candidates.add(y);
  }
  if(x===0&&!loaded.has(chunkKey(cx-1,cz))||x===CH-1&&!loaded.has(chunkKey(cx+1,cz))||z===0&&!loaded.has(chunkKey(cx,cz-1))||z===CH-1&&!loaded.has(chunkKey(cx,cz+1))){
   if(editsByChunk.size>0){
@@ -3126,9 +3097,9 @@ function updateCamera(dt=.016,rx=player.x,ry=player.y,rz=player.z){
  cameraOrbitOffset.copy(toCamVec).multiplyScalar(cameraDistance);
  camera.position.copy(cameraTargetPosition).add(cameraOrbitOffset);camera.lookAt(cameraTargetPosition);
  // Keep feet firmly anchored to the block; the 3D rig animates the crouch posture directly.
- avatar.position.set(rx,ry-1.25,rz);avatar.rotation.y=playerFacingYaw;avatar.visible=true;
- miningUniforms.uPlayerWorld.value.set(Math.floor(rx)+.5,ry-.45,Math.floor(rz)+.5);
- miningUniforms.uPlayerCenter.value.set(rx,ry-.5,rz);
+ avatar.position.set(rx,ry-PLAYER_BOTTOM,rz);avatar.rotation.y=playerFacingYaw;avatar.visible=true;
+ miningUniforms.uPlayerWorld.value.set(Math.floor(rx)+.5,ry-.35,Math.floor(rz)+.5);
+ miningUniforms.uPlayerCenter.value.set(rx,ry-.35,rz);
  miningUniforms.uFeetY.value=ry-PLAYER_BOTTOM;
  camHorizVec.set(-Math.sin(cameraYaw),-Math.cos(cameraYaw));
  miningUniforms.uCamHoriz.value.copy(camHorizVec);
@@ -3316,7 +3287,7 @@ function isInsideCaveSlice(hit){
  if(tc.y>=-.15){
   if(vy0<Math.floor(feetY+.05))return true;
  }else{
-  if(vy0>=Math.floor(feetY+1.5))return true;
+  if(vy0>=Math.floor(feetY+PLAYER_BOTTOM+PLAYER_TOP))return true;
  }
  if(t>.55){
   const maxPerp=Math.min(tr,1.15+Math.max(0,t-.55)*.85);
@@ -3386,9 +3357,9 @@ function isRayBlockedTowardCam(ox,oy,oz,tc){
 }
 function checkCameraSideBlocked(){
  const tc=toCamVec;
- return isRayBlockedTowardCam(player.x,player.y+.5,player.z,tc)
-  ||isRayBlockedTowardCam(player.x,player.y+1.1,player.z,tc)
-  ||isRayBlockedTowardCam(player.x,player.y,player.z,tc);
+ return isRayBlockedTowardCam(player.x,player.y-.2,player.z,tc)
+  ||isRayBlockedTowardCam(player.x,player.y+PLAYER_TOP,player.z,tc)
+  ||isRayBlockedTowardCam(player.x,player.y-.65,player.z,tc);
 }
 const culledBlockVert=`
 varying vec3 vColor;
@@ -4647,7 +4618,7 @@ function updateLightingSystem(dt,nowSec){
 }
 function blockOverlapsPlayer(x,y,z,placeType=''){
  if(placeType==='torch'||placeType==='water')return false;
- const r=.16,bodyBottom=player.y-1.25,bodyTop=player.y+.25;
+ const r=PLAYER_RADIUS,bodyBottom=player.y-PLAYER_BOTTOM,bodyTop=player.y+PLAYER_TOP;
  return x<player.x+r&&x+1>player.x-r&&z<player.z+r&&z+1>player.z-r&&y<bodyTop&&y+1>bodyBottom;
 }
 let spyglassZoomed=false;
@@ -5048,8 +5019,8 @@ function ensurePausePreview(){
    pauseRenderer.setClearColor(0x000000,0);
    pauseScene=new THREE.Scene();
    pauseCamera=new THREE.PerspectiveCamera(30,0.72,0.1,20);
-   pauseCamera.position.set(0,0.88,3.25);
-   pauseCamera.lookAt(0,0.74,0);
+   pauseCamera.position.set(0,0.68,2.55);
+   pauseCamera.lookAt(0,0.58,0);
    const hemi=new THREE.HemisphereLight(0xf6f9ff,0x495366,1.25);
    const key=new THREE.DirectionalLight(0xffffff,1.18);
    key.position.set(2.2,3.4,4.2);
@@ -6258,8 +6229,8 @@ function ensureInvPreview(){
    invRenderer.setClearColor(0x000000,0);
    invScene=new THREE.Scene();
    invCamera=new THREE.PerspectiveCamera(32,0.72,0.1,20);
-   invCamera.position.set(0,0.92,3.45);
-   invCamera.lookAt(0,0.76,0);
+   invCamera.position.set(0,0.72,2.85);
+   invCamera.lookAt(0,0.59,0);
    const hemi=new THREE.HemisphereLight(0xf6f9ff,0x495366,1.15);
    const key=new THREE.DirectionalLight(0xffffff,1.15);
    key.position.set(2.2,3.2,4.0);
@@ -8058,7 +8029,7 @@ if(terrainBiomeZoomSelectEl){
  terrainBiomeZoomSelectEl.addEventListener('change',()=>{
   audio.playUiClick();
   const v=Number(terrainBiomeZoomSelectEl.value);
-  settings.terrainBiomeMapSpan=[1600,3400,5600].includes(v)?v:3400;
+  settings.terrainBiomeMapSpan=[6000,12000,20000].includes(v)?v:12000;
   saveSettings();
   refreshTerrainGraphs();
  });
@@ -8089,12 +8060,12 @@ if(terrainSeedRandBtnEl){
   refreshTerrainGraphs();
  });
 }
-bindSwitch('terrainCavesToggle',v=>{
- settings.terrainCavesEnabled=Boolean(v);
- saveSettings();
- regenerateTerrainForConfig(false);
- refreshTerrainGraphs();
-});
+if(document.getElementById('terrainCavesToggle')){
+ bindSwitch('terrainCavesToggle',()=>{
+  settings.terrainCavesEnabled=false;
+  saveSettings();
+ });
+}
 bindSwitch('terrainErosionToggle',v=>{
  settings.terrainErosionEnabled=Boolean(v);
  saveSettings();
@@ -8262,8 +8233,8 @@ function syncAllSettingsToUi(){
   if(o)o.value=k==='miningRange'?(Math.round(settings[k])+(Math.round(settings[k])===1?' block':' blocks')):formatSettingValue(k,Number(settings[k]),suf);
  }
  if(terrainCliffStyleSelectEl)terrainCliffStyleSelectEl.value=settings.terrainCliffStyle==='stone'?'stone':'dirt';
- if(terrainBiomeZoomSelectEl)terrainBiomeZoomSelectEl.value=String([1600,3400,5600].includes(Number(settings.terrainBiomeMapSpan))?Number(settings.terrainBiomeMapSpan):3400);
- setSwitchState('terrainCavesToggle',settings.terrainCavesEnabled!==false);
+ if(terrainBiomeZoomSelectEl)terrainBiomeZoomSelectEl.value=String([6000,12000,20000].includes(Number(settings.terrainBiomeMapSpan))?Number(settings.terrainBiomeMapSpan):12000);
+ if(document.getElementById('terrainCavesToggle'))setSwitchState('terrainCavesToggle',false);
  setSwitchState('terrainErosionToggle',settings.terrainErosionEnabled!==false);
  setSwitchState('terrainRiversToggle',settings.terrainRiversEnabled!==false);
  setSwitchState('tileGridEnabledToggle',settings.tileGridEnabled!==false);

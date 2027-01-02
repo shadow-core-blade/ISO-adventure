@@ -1,8 +1,7 @@
-// Interactive Developer Mode visualizers for the pure procedural terrain engine (No Height Map).
+// Interactive Developer Mode visualizers for the pure procedural terrain engine.
 // Renders:
-//   1. Wide-span 2D Voronoi Biome, Temperature/Moisture Climate, Rare Ocean/Island, & River Network Map
-//   2. True 2D Vertical Cross-Section (X x Y) visualizing 3D density caves, caverns, mountain overhangs,
-//      subsurface strata (sandstone/alpine stone/dirt/stone), water channels, and temperature ribbon.
+//   1. Wide-span 2D Temperature-Distributed Organic Biome, Ocean/Island, & River Network Map
+//   2. True 2D Vertical Cross-Section (X x Y) visualizing subsurface strata, water channels, and temperature ribbon.
 
 import {
   sampleTerrainCrossSection2D,
@@ -239,7 +238,6 @@ export function createTerrainGraphs({
       ['#62c84e', 'Surface'],
       ['#7a4b2b', 'Subsoil'],
       ['#5e646e', 'Stone'],
-      ['#1b1629', '3D Cave'],
       ['#5ce1d6', 'Water'],
     ];
     let lx = PAD.left;
@@ -248,21 +246,15 @@ export function createTerrainGraphs({
     for (let i = 0; i < legendItems.length; i++) {
       ctx.fillStyle = legendItems[i][0];
       ctx.fillRect(lx, 2, 8, 6);
-      if (legendItems[i][0] === '#1b1629') {
-        ctx.strokeStyle = 'rgba(180,150,255,0.6)';
-        ctx.lineWidth = 0.8;
-        ctx.strokeRect(lx, 2, 8, 6);
-      }
       ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
       ctx.fillText(legendItems[i][1], lx + 11, 0);
-      lx += i === 1 ? 56 : i === 3 ? 62 : 54;
+      lx += 58;
     }
 
     if (statsEl) {
       const waterPct = Math.round((waterCols / Math.max(1, cols)) * 100);
       const fmt = v => (v > 0 && seaLevel === 0 ? `+${v}` : String(v));
       const features = [
-        cfg.cavesEnabled ? `3D Caves (${slice.caveCount})` : 'Caves Off',
         cfg.erosionEnabled ? 'Erosion On' : 'Erosion Off',
         cfg.riversEnabled ? 'Rivers On' : 'Rivers Off',
       ].join(' · ');
@@ -277,7 +269,7 @@ export function createTerrainGraphs({
     const { ctx, w, h } = resizeCanvasForDpr(biomeMapCanvas, 340, 340);
     if (!ctx) return;
 
-    const spanXTarget = [1600, 3400, 5600].includes(Number(cfg.biomeMapSpan)) ? Number(cfg.biomeMapSpan) : 3400;
+    const spanXTarget = [6000, 12000, 20000].includes(Number(cfg.biomeMapSpan)) ? Number(cfg.biomeMapSpan) : 12000;
     const cols = 192;
     const step = spanXTarget / cols;
     const rows = Math.max(64, Math.round(cols * (h / Math.max(1, w))));
@@ -377,7 +369,7 @@ export function createTerrainGraphs({
       const total = Math.max(1, cols * rows);
       const pct = name => Math.round(((counts[name] || 0) / total) * 100);
       const waterTotalPct = ((waterCells / total) * 100).toFixed(1);
-      const parts = ['forest', 'meadow', 'plain', 'mountain', 'sand', 'snow', 'ocean', 'island']
+      const parts = ['forest', 'meadow', 'plain', 'sand', 'snow', 'ocean', 'island']
         .map(k => `${BIOME_LABEL[k]} ${pct(k)}%`);
       biomeStatsEl.textContent = `${parts.join(' · ')} · Water ${waterTotalPct}% · Rivers ${rivers}`;
     }

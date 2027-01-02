@@ -606,14 +606,14 @@ body.settings-open #debugInfo{
 .mc-dd-menu::-webkit-scrollbar-thumb{background:#4b4e5a;border-radius:999px}
 .mc-dd-option{
   width:100%;
-  min-height:34px;
-  padding:6px 10px;
+  min-height:36px;
+  padding:7px 11px;
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:10px;
+  gap:12px;
   border:0;
-  border-radius:5px;
+  border-radius:6px;
   background:transparent;
   color:#d6d8e0;
   font-family:inherit;
@@ -621,16 +621,17 @@ body.settings-open #debugInfo{
   font-weight:600;
   text-align:left;
   cursor:pointer;
+  transition:background-color 90ms ease,color 90ms ease;
 }
 .mc-dd-option:hover,
 .mc-dd-option.is-active,
-.mc-dd-option.gp-hover{background:#34363f;color:#ffffff}
+.mc-dd-option.gp-hover{background:#32353f;color:#ffffff}
 .mc-dd-option.gp-hover{box-shadow:inset 0 0 0 1.5px rgba(244,245,248,0.55)}
-.mc-dd-option.is-selected{background:#3f414c;color:#ffffff;font-weight:700}
+.mc-dd-option.is-selected{background:#3b3e4b;color:#ffffff;font-weight:700}
 .mc-dd-option:disabled{opacity:.4;cursor:default}
 .mc-dd-option-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mc-dd-option-check{width:13px;height:13px;flex:0 0 auto;display:grid;place-items:center;color:#f4f5f8}
-.mc-dd-option-check svg{width:13px;height:13px}
+.mc-dd-option-check{width:14px;height:14px;flex:0 0 auto;display:grid;place-items:center;color:#61f284}
+.mc-dd-option-check svg{width:14px;height:14px}
 
 /* Text Input */
 #settings .mc-input{

@@ -1520,10 +1520,6 @@
                   </div>
                 </div>
                 <div class="setting-row">
-                  <div class="setting-label"><span>3D Caves &amp; Overhangs</span></div>
-                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainCavesToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainCavesToggleVal" class="mc-switch-state">On</span></label></div>
-                </div>
-                <div class="setting-row">
                   <div class="setting-label"><span>Hydraulic Erosion</span></div>
                   <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainErosionToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainErosionToggleVal" class="mc-switch-state">On</span></label></div>
                 </div>
@@ -1552,53 +1548,52 @@
                   <div class="setting-label"><span>Biome Map Span</span></div>
                   <div class="setting-control">
                     <select id="terrainBiomeZoomSelect" class="settings-select" aria-label="Biome Map Span">
-                      <option value="1600">Regional (1,600 blks)</option>
-                      <option value="3400" selected>Continental (3,400 blks)</option>
-                      <option value="5600">World (5,600 blks)</option>
+                      <option value="6000">Regional (6,000 blks)</option>
+                      <option value="12000" selected>Continental (12,000 blks)</option>
+                      <option value="20000">World (20,000 blks)</option>
                     </select>
                   </div>
                 </div>
                 <div class="setting-row" style="grid-column:1 / -1;border-right:0;flex-direction:column;align-items:stretch;gap:8px;padding-top:10px;padding-bottom:10px">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <span style="font-size:12px;font-weight:600;opacity:.92">2D Voronoi Biome, Climate &amp; River Network Map</span>
+                    <span style="font-size:12px;font-weight:600;opacity:.92">2D Temperature-Distributed Organic Biome &amp; River Map</span>
                     <span style="font-size:11px;opacity:.68">Spawn (0,0) = Yellow Ring · Crosshair = You</span>
                   </div>
                   <canvas id="terrainBiomeMap" width="340" height="340" style="width:100%;height:340px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0d1318;display:block"></canvas>
                   <div style="display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;opacity:.86">
-                    <span><i style="display:inline-block;width:8px;height:8px;background:#62c84e;margin-right:4px"></i>Plain (spawn, 300–450)</span>
-                    <span><i style="display:inline-block;width:8px;height:8px;background:#2b7d34;margin-right:4px"></i>Forest (common, 300–450)</span>
-                    <span><i style="display:inline-block;width:8px;height:8px;background:#86da57;margin-right:4px"></i>Meadow (normal, 300–450)</span>
-                    <span><i style="display:inline-block;width:8px;height:8px;background:#46bf72;margin-right:4px"></i>Island (normal)</span>
-                    <span><i style="display:inline-block;width:8px;height:8px;background:#7d8794;margin-right:4px"></i>Mountain (unrare, 300–450)</span>
-                    <span><i style="display:inline-block;width:8px;height:8px;background:#ebd075;margin-right:4px"></i>Sand (uncommon, 200–300)</span>
-                    <span><i style="display:inline-block;width:8px;height:8px;background:#eaf3fa;margin-right:4px"></i>Snow (uncommon, 90–200)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#62c84e;margin-right:4px"></i>Plain (spawn, 1200–1800)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#2b7d34;margin-right:4px"></i>Forest (common, 1200–1800)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#86da57;margin-right:4px"></i>Meadow (normal, 1200–1800)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#46bf72;margin-right:4px"></i>Island (organic)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#ebd075;margin-right:4px"></i>Sand (hot/dry, 800–1200)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#eaf3fa;margin-right:4px"></i>Snow (cold, 360–800)</span>
                     <span><i style="display:inline-block;width:8px;height:8px;background:#1f749c;margin-right:4px"></i>Ocean (rare)</span>
                     <span><i style="display:inline-block;width:8px;height:8px;background:#26b6e0;margin-right:4px"></i>River (rare)</span>
                   </div>
-                  <div id="terrainBiomeStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Sampling Voronoi climate &amp; biomes…</div>
+                  <div id="terrainBiomeStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Sampling temperature climate &amp; biomes…</div>
                 </div>
                 <div class="setting-row" style="grid-column:1 / -1;border-right:0;flex-direction:column;align-items:stretch;gap:8px;padding-top:10px;padding-bottom:10px">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <span style="font-size:12px;font-weight:600;opacity:.92">2D Vertical Geological Cross-Section (3D Caves, Overhangs &amp; Climate)</span>
+                    <span style="font-size:12px;font-weight:600;opacity:.92">2D Vertical Geological Cross-Section (Strata &amp; Climate)</span>
                     <span id="terrainGraphStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Loading cross-section…</span>
                   </div>
                   <canvas id="terrainNoiseGraph" width="340" height="220" style="width:100%;height:220px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0d1318;display:block"></canvas>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Octaves</span></div>
-                  <div class="setting-control"><input id="terrainOctaves" type="range" min="1" max="6" step="1" value="4"><output id="terrainOctavesVal">4</output></div>
+                  <div class="setting-control"><input id="terrainOctaves" type="range" min="1" max="5" step="1" value="3"><output id="terrainOctavesVal">3</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Noise Frequency</span></div>
-                  <div class="setting-control"><input id="terrainFrequency" type="range" min="0.004" max="0.05" step="0.0005" value="0.0095"><output id="terrainFrequencyVal">0.0095</output></div>
+                  <div class="setting-control"><input id="terrainFrequency" type="range" min="0.004" max="0.05" step="0.0005" value="0.0085"><output id="terrainFrequencyVal">0.0085</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Lacunarity</span></div>
-                  <div class="setting-control"><input id="terrainLacunarity" type="range" min="1.2" max="3.5" step="0.05" value="2.05"><output id="terrainLacunarityVal">2.05</output></div>
+                  <div class="setting-control"><input id="terrainLacunarity" type="range" min="1.2" max="3.5" step="0.05" value="2.02"><output id="terrainLacunarityVal">2.02</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Persistence</span></div>
-                  <div class="setting-control"><input id="terrainPersistence" type="range" min="0.2" max="0.85" step="0.05" value="0.48"><output id="terrainPersistenceVal">0.48</output></div>
+                  <div class="setting-control"><input id="terrainPersistence" type="range" min="0.2" max="0.85" step="0.05" value="0.46"><output id="terrainPersistenceVal">0.46</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Detail Amplitude</span></div>
@@ -1610,7 +1605,7 @@
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Domain Warp</span></div>
-                  <div class="setting-control"><input id="terrainWarpStrength" type="range" min="0" max="64" step="1" value="26"><output id="terrainWarpStrengthVal">26</output></div>
+                  <div class="setting-control"><input id="terrainWarpStrength" type="range" min="0" max="64" step="1" value="28"><output id="terrainWarpStrengthVal">28</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Min Height Limit</span></div>
@@ -1621,7 +1616,7 @@
                   <div class="setting-control"><input id="terrainMaxHeight" type="range" min="32" max="128" step="2" value="96"><output id="terrainMaxHeightVal">96</output></div>
                 </div>
               </div>
-              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Pure 10-stage procedural engine (zero height map): FastNoiseLite, OpenSimplex2 2D/3D, Domain Warping, FBM, Ridged Multifractal peaks, Voronoi regions (300–450 macro biomes, 200–300 sand, 90–200 snow), smooth Temperature &amp; Moisture belts, 3D density caves &amp; mountain overhangs, Hydraulic Erosion valleys, and rare flowing rivers.</p>
+              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Smooth procedural engine (zero height map): FastNoiseLite OpenSimplex2, 2-stage Domain Warping, FBM rolling terrain, 4× larger organic biomes (1200–1800 macro, 800–1200 sand, 360–800 snow), temperature-ordered climate belts, hydraulic erosion valleys, and rare flowing rivers. No mountains, caves, trees, flowers, or cacti.</p>
             </div>
             <div class="settings-card">
               <div class="settings-card-head">

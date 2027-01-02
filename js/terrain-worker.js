@@ -1,6 +1,6 @@
 import {
  height,biome,hydrologyAt,isSubmergedSandAt,terrainBlockCodeAt,
- isCaveAt,hasExposedCaveInColumn,collectChunkBiomeProps,BIOME_ID,
+ BIOME_ID,
  WATER_KIND,NO_WATER_TOP,setTerrainConfig,getTerrainConfig,getTerrainConfigVersion
 } from './terrain.js';
 import {BLOCK_TYPE_CODE,BLOCK_LIN_R,BLOCK_LIN_G,BLOCK_LIN_B} from './items.js';
@@ -336,8 +336,8 @@ function buildStaticWaterGeometry(cx,cz,wsH,hasSolidEdits,isSolidAt){
    for(let dx=0;dx<w;dx++)for(let dz=0;dz<d;dz++)wMerged[(x+dx)*CH+(z+dz)]=1;
    const wx=x0+x,wz=z0+z;
    const yTop=wt+WATER_SURF_OFF;
-   const fMag=Math.hypot(fx,fz);
-   const uFx=fMag>0.01?fx*1.1:0,uFz=fMag>0.01?fz*1.1:0;
+   const fMagSq=fx*fx+fz*fz;
+   const uFx=fMagSq>0.0001?fx*1.1:0,uFz=fMagSq>0.0001?fz*1.1:0;
    emitWaterQuad(
     wx,yTop,wz+d,
     wx+w,yTop,wz+d,
@@ -425,7 +425,7 @@ function fillChunkHydrology(x0,z0,wsHeights){
    sandGrid[i]=info.isSand?1:0;
    biomeIdGrid[i]=info.biomeId??BIOME_ID.PLAIN;
    surfGrid[i]=info.surfaceCode??(info.isSand?SAND_CODE:GRASS_CODE);
-   mtnMaskGrid[i]=info.mtnMask||0;
+   mtnMaskGrid[i]=0;
   }
  }
 }
@@ -704,21 +704,15 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO,skipHydrologyFi
   }
   if(isSplitTopCode(sc)){
    const lipLo=top+0.72;
-   const underR=(sc===SNOW_CODE&&bid===BIOME_ID.MOUNTAIN)?ASR:DR;
-   const underG=(sc===SNOW_CODE&&bid===BIOME_ID.MOUNTAIN)?ASG:DG;
-   const underB=(sc===SNOW_CODE&&bid===BIOME_ID.MOUNTAIN)?ASB:DB;
-   if(useDirtCliff&&bid!==BIOME_ID.MOUNTAIN){
-    if(lower<lipLo)band(lower,lipLo,underR,underG,underB);
+   if(useDirtCliff){
+    if(lower<lipLo)band(lower,lipLo,DR,DG,DB);
     band(Math.max(lower,lipLo),top+1,TYPE_R[sc],TYPE_G[sc],TYPE_B[sc]);
     return;
    }
    const stoneTop=top-3;
-   const deepR=bid===BIOME_ID.MOUNTAIN?ASR:SR;
-   const deepG=bid===BIOME_ID.MOUNTAIN?ASG:SG;
-   const deepB=bid===BIOME_ID.MOUNTAIN?ASB:SB;
-   if(lower<stoneTop)band(lower,stoneTop,deepR,deepG,deepB);
+   if(lower<stoneTop)band(lower,stoneTop,SR,SG,SB);
    const dirtStart=lower>stoneTop?lower:stoneTop;
-   if(dirtStart<lipLo)band(dirtStart,lipLo,underR,underG,underB);
+   if(dirtStart<lipLo)band(dirtStart,lipLo,DR,DG,DB);
    band(Math.max(lower,lipLo),top+1,TYPE_R[sc],TYPE_G[sc],TYPE_B[sc]);
    return;
   }
@@ -782,11 +776,10 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
   fillChunkHydrology(x0,z0,heights);
  }
  for(let i=0;i<biomes.length;i++)biomes[i]=sandGrid[i];
- const cfg=getTerrainConfig();
- const cavesOn=cfg.cavesEnabled!==false;
+ const cavesOn=false;
  const hasEditPacket=Boolean(editPacket&&editPacket.length>0);
  editMap.clear();
- if(!preCollectedProps){propMap.clear();propHaloSet.clear();propLen=0;}
+ propMap.clear();propHaloSet.clear();propLen=0;
  colEditTops.clear();
  colHasEdits.clear();
  editTopsLocal.clear();
@@ -802,34 +795,6 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
   if(!ys){ys=candSetPool.pop()||new Set();editedCandidateYs.set(wck,ys)}
   ys.add(wy);
  };
-
- // Register biome flora/trees/cacti/flowers into propMap (overridable by player edits)
- const registerProp=(px,py,pz,pc)=>{
-  propMap.set(voxelKey(px,py,pz),pc);
-  addCandidateY(px,py,pz);
-  if(!isNonSolidCode(pc)){
-   const ck=colKey(px,pz);
-   const prev=colEditTops.get(ck);
-   if(prev===undefined||py>prev)colEditTops.set(ck,py);
-   const prevL=editTopsLocal.get(ck);
-   if(prevL===undefined||py>prevL)editTopsLocal.set(ck,py);
-  }
- };
- if(preCollectedProps){
-  for(let i=0;i<propLen;i+=4){
-   const px=propBuf[i],py=propBuf[i+1],pz=propBuf[i+2],pc=propBuf[i+3];
-   addCandidateY(px,py,pz);
-   if(!isNonSolidCode(pc)){
-    const ck=colKey(px,pz);
-    const prev=colEditTops.get(ck);
-    if(prev===undefined||py>prev)colEditTops.set(ck,py);
-    const prevL=editTopsLocal.get(ck);
-    if(prevL===undefined||py>prevL)editTopsLocal.set(ck,py);
-   }
-  }
- }else{
-  collectChunkBiomeProps(cx,cz,CH,registerProp,(hx,hy,hz)=>{propHaloSet.add(voxelKey(hx,hy,hz));});
- }
 
  if(editPacket&&editPacket.length>0){
   for(let i=0;i<editPacket.length;i+=4){
@@ -867,19 +832,11 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
   if(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH){
    const i=(lx+1)*H_STRIDE+(lz+1);
    const h=heights[i];
-   if(y>h){
-    if(propMap.size>0){
-     const pv=propMap.get(vk);
-     if(pv!==undefined)return pv;
-    }
-    return 0;
-   }
-   if(cavesOn&&isCaveAt(x,y,z,h,mtnMaskGrid[i]))return 0;
+   if(y>h)return 0;
    const sc=surfGrid[i];
    if(y===h)return sc;
    const bid=biomeIdGrid[i];
    if(bid===BIOME_ID.SAND)return y>h-4?SAND_CODE:y>h-10?SANDSTONE_CODE:STONE_CODE;
-   if(bid===BIOME_ID.MOUNTAIN&&(h>=cfg.seaLevel+14||sc===ALPINE_STONE_CODE))return ALPINE_STONE_CODE;
    const wt=wTopGrid[i];
    if(wt!==NO_WATER_TOP&&wt>h)return y>=h-1?SAND_CODE:STONE_CODE;
    if(y>h-4)return DIRT_CODE;
@@ -927,9 +884,6 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask,preCollected
    const nh3=heights[(x+1)*H_STRIDE+z];
    const minNb=Math.min(nh0,nh1,nh2,nh3);
    for(let y=Math.max(MIN_Y,minNb+1);y<=h;y++)pushY(y);
-   if(cavesOn&&hasExposedCaveInColumn(wx,wz,baseH,mtnMaskGrid[(x+1)*H_STRIDE+z+1])){
-    for(let y=Math.max(MIN_Y,baseH-9);y<=baseH;y++)pushY(y);
-   }
    if((x===0&&(neighborMask&1)===0)||(x===CH-1&&(neighborMask&2)===0)||(z===0&&(neighborMask&4)===0)||(z===CH-1&&(neighborMask&8)===0)){
     if(hasEditPacket){
      for(let y=MIN_Y;y<=h;y++)pushY(y);
@@ -1274,32 +1228,8 @@ self.onmessage=({data})=>{
   if(editPacket&&editPacket.length>0){
    buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask|0,false,false);
   }else{
-   const cfg=getTerrainConfig();
-   const x0=cx*CH,z0=cz*CH;
-   const wsHeights=greedyWS.heights;
-   fillChunkHydrology(x0,z0,wsHeights);
-   let hasExposedCave=false;
-   if(cfg.cavesEnabled!==false){
-    outerCave:for(let lx=0;lx<CH;lx+=2){
-     const row=(lx+1)*H_STRIDE;
-     for(let lz=0;lz<CH;lz+=2){
-      const gi=row+lz+1;
-      if(hasExposedCaveInColumn(x0+lx,z0+lz,wsHeights[gi],mtnMaskGrid[gi])){hasExposedCave=true;break outerCave;}
-     }
-    }
-   }
-   propMap.clear();propHaloSet.clear();propLen=0;
-   collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
-    propMap.set(voxelKey(px,py,pz),pc);
-    pushPropTuple(px,py,pz,pc);
-   },(hx,hy,hz)=>{
-    propHaloSet.add(voxelKey(hx,hy,hz));
-   });
-   if(hasExposedCave){
-    buildEditedVoxelChunk(cx,cz,halfOW,null,neighborMask|0,true,true);
-   }else{
-    buildFastProcedural(cx,cz,halfOW,Boolean(simpleCliffs),Boolean(disableAO),true);
-   }
+   propLen=0;
+   buildFastProcedural(cx,cz,halfOW,Boolean(simpleCliffs),Boolean(disableAO),false);
   }
   const v3=vCount*3;
   const e3=eCount*3;

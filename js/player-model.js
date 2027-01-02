@@ -11,9 +11,18 @@ const FALLBACK_TEXTURE_URLS = [
   './public/minecraft_player/textures/Material_baseColor.png',
 ];
 
-// Total visual height matches the game's PLAYER_BOTTOM (1.25) + PLAYER_TOP (0.25) = 1.5 units.
-const MODEL_HEIGHT = 1.5;
-const PX = MODEL_HEIGHT / 32;
+// Total visual height matches the game's PLAYER_BOTTOM (0.95) + PLAYER_TOP (0.25) = 1.20 blocks (chibi proportions).
+export const MODEL_HEIGHT = 1.2;
+const LEG_W = 0.18;
+const LEG_H = 0.32;
+const LEG_D = 0.18;
+const TORSO_W = 0.36;
+const TORSO_H = 0.40;
+const TORSO_D = 0.18;
+const ARM_W = 0.16;
+const ARM_H = 0.38;
+const ARM_D = 0.16;
+const HEAD_SIZE = 0.48; // 0.32 + 0.40 + 0.48 = 1.20 exact blocks (40% head for sleeker chibi look)
 const TEX_SIZE = 64;
 const UV_EPS = 0.002;
 
@@ -89,11 +98,11 @@ function loadCustomSkinTexture(dataUrl) {
   });
 }
 
-function createMinecraftBoxGeometry(w, h, d, u, v, inflate = 0) {
+function createMinecraftBoxGeometry(sizeW, sizeH, sizeD, u, v, tw, th, td, inflate = 0) {
   const geom = new THREE.BoxGeometry(
-    (w + inflate * 2) * PX,
-    (h + inflate * 2) * PX,
-    (d + inflate * 2) * PX,
+    sizeW + inflate * 2,
+    sizeH + inflate * 2,
+    sizeD + inflate * 2,
   );
   const uv = geom.attributes.uv;
 
@@ -110,12 +119,12 @@ function createMinecraftBoxGeometry(w, h, d, u, v, inflate = 0) {
   };
 
   // Three.js BoxGeometry face order: +X (left), -X (right), +Y (top), -Y (bottom), +Z (front), -Z (back)
-  setFace(0, u + d + w, v + d, d, h);
-  setFace(1, u, v + d, d, h);
-  setFace(2, u + d, v, w, d);
-  setFace(3, u + d + w, v, w, d);
-  setFace(4, u + d, v + d, w, h);
-  setFace(5, u + d + w + d, v + d, w, h);
+  setFace(0, u + td + tw, v + td, td, th);
+  setFace(1, u, v + td, td, th);
+  setFace(2, u + td, v, tw, td);
+  setFace(3, u + td + tw, v, tw, td);
+  setFace(4, u + td, v + td, tw, th);
+  setFace(5, u + td + tw + td, v + td, tw, th);
 
   uv.needsUpdate = true;
   return geom;
@@ -176,62 +185,102 @@ function buildRigFromTexture(skinTex) {
 
   // Inner motion group so walk bobbing does not disturb world ground contact.
   const bodyRoot = new THREE.Group();
-  bodyRoot.position.set(0, 12 * PX, 0);
+  bodyRoot.position.set(0, LEG_H, 0);
   root.add(bodyRoot);
 
-  // Torso (8x12x4 px, spanning y = 12..24 px -> local y = 0..12 px)
-  const torsoMesh = new THREE.Mesh(createMinecraftBoxGeometry(8, 12, 4, 16, 16), innerMat);
-  torsoMesh.position.set(0, 6 * PX, 0);
-  const torsoOut = new THREE.Mesh(createMinecraftBoxGeometry(8, 12, 4, 16, 32, 0.25), outerMat);
+  // Chibi Torso (spanning world y = 0.26 .. 0.62)
+  const torsoMesh = new THREE.Mesh(
+    createMinecraftBoxGeometry(TORSO_W, TORSO_H, TORSO_D, 16, 16, 8, 12, 4),
+    innerMat
+  );
+  torsoMesh.position.set(0, TORSO_H * 0.5, 0);
+  const torsoOut = new THREE.Mesh(
+    createMinecraftBoxGeometry(TORSO_W, TORSO_H, TORSO_D, 16, 32, 8, 12, 4, 0.011),
+    outerMat
+  );
   torsoOut.position.copy(torsoMesh.position);
   bodyRoot.add(torsoMesh, torsoOut);
 
-  // Head pivot at neck (y = 24 px -> local y = 12 px)
+  // Oversized Chibi Head pivot at neck (world y = 0.62 .. 1.20)
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 12 * PX, 0);
-  const headMesh = new THREE.Mesh(createMinecraftBoxGeometry(8, 8, 8, 0, 0), innerMat);
-  headMesh.position.set(0, 4 * PX, 0);
-  const headOut = new THREE.Mesh(createMinecraftBoxGeometry(8, 8, 8, 32, 0, 0.5), outerMat);
+  headPivot.position.set(0, TORSO_H, 0);
+  const headMesh = new THREE.Mesh(
+    createMinecraftBoxGeometry(HEAD_SIZE, HEAD_SIZE, HEAD_SIZE, 0, 0, 8, 8, 8),
+    innerMat
+  );
+  headMesh.position.set(0, HEAD_SIZE * 0.5, 0);
+  const headOut = new THREE.Mesh(
+    createMinecraftBoxGeometry(HEAD_SIZE, HEAD_SIZE, HEAD_SIZE, 32, 0, 8, 8, 8, 0.015),
+    outerMat
+  );
   headOut.position.copy(headMesh.position);
   headPivot.add(headMesh, headOut);
   bodyRoot.add(headPivot);
 
-  // Left arm pivot at shoulder (x = +6 px, y = 22 px -> local y = 10 px)
+  // Cute stubby Left arm pivot at shoulder
+  const armPivotY = TORSO_H - 0.055;
+  const armCenterOffsetY = -(ARM_H * 0.5 - 0.055);
+  const armOffsetX = TORSO_W * 0.5 + ARM_W * 0.5;
   const leftArmPivot = new THREE.Group();
-  leftArmPivot.position.set(6 * PX, 10 * PX, 0);
-  const leftArmMesh = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 32, 48), innerMat);
-  leftArmMesh.position.set(0, -4 * PX, 0);
-  const leftArmOut = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 48, 48, 0.25), outerMat);
+  leftArmPivot.position.set(armOffsetX, armPivotY, 0);
+  const leftArmMesh = new THREE.Mesh(
+    createMinecraftBoxGeometry(ARM_W, ARM_H, ARM_D, 32, 48, 4, 12, 4),
+    innerMat
+  );
+  leftArmMesh.position.set(0, armCenterOffsetY, 0);
+  const leftArmOut = new THREE.Mesh(
+    createMinecraftBoxGeometry(ARM_W, ARM_H, ARM_D, 48, 48, 4, 12, 4, 0.01),
+    outerMat
+  );
   leftArmOut.position.copy(leftArmMesh.position);
   leftArmPivot.add(leftArmMesh, leftArmOut);
   bodyRoot.add(leftArmPivot);
 
-  // Right arm pivot at shoulder (x = -6 px, y = 22 px -> local y = 10 px)
+  // Cute stubby Right arm pivot at shoulder
   const rightArmPivot = new THREE.Group();
-  rightArmPivot.position.set(-6 * PX, 10 * PX, 0);
-  const rightArmMesh = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 40, 16), innerMat);
-  rightArmMesh.position.set(0, -4 * PX, 0);
-  const rightArmOut = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 40, 32, 0.25), outerMat);
+  rightArmPivot.position.set(-armOffsetX, armPivotY, 0);
+  const rightArmMesh = new THREE.Mesh(
+    createMinecraftBoxGeometry(ARM_W, ARM_H, ARM_D, 40, 16, 4, 12, 4),
+    innerMat
+  );
+  rightArmMesh.position.set(0, armCenterOffsetY, 0);
+  const rightArmOut = new THREE.Mesh(
+    createMinecraftBoxGeometry(ARM_W, ARM_H, ARM_D, 40, 32, 4, 12, 4, 0.01),
+    outerMat
+  );
   rightArmOut.position.copy(rightArmMesh.position);
   rightArmPivot.add(rightArmMesh, rightArmOut);
   bodyRoot.add(rightArmPivot);
 
-  // Left leg pivot at hip (x = +2 px, y = 12 px)
+  // Stubby Left leg pivot at hip (world y = 0.00 .. 0.26)
+  const legOffsetX = LEG_W * 0.5;
   const leftLegPivot = new THREE.Group();
-  leftLegPivot.position.set(2 * PX, 12 * PX, 0);
-  const leftLegMesh = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 16, 48), innerMat);
-  leftLegMesh.position.set(0, -6 * PX, 0);
-  const leftLegOut = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 0, 48, 0.25), outerMat);
+  leftLegPivot.position.set(legOffsetX, LEG_H, 0);
+  const leftLegMesh = new THREE.Mesh(
+    createMinecraftBoxGeometry(LEG_W, LEG_H, LEG_D, 16, 48, 4, 12, 4),
+    innerMat
+  );
+  leftLegMesh.position.set(0, -LEG_H * 0.5, 0);
+  const leftLegOut = new THREE.Mesh(
+    createMinecraftBoxGeometry(LEG_W, LEG_H, LEG_D, 0, 48, 4, 12, 4, 0.01),
+    outerMat
+  );
   leftLegOut.position.copy(leftLegMesh.position);
   leftLegPivot.add(leftLegMesh, leftLegOut);
   root.add(leftLegPivot);
 
-  // Right leg pivot at hip (x = -2 px, y = 12 px)
+  // Stubby Right leg pivot at hip (world y = 0.00 .. 0.26)
   const rightLegPivot = new THREE.Group();
-  rightLegPivot.position.set(-2 * PX, 12 * PX, 0);
-  const rightLegMesh = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 0, 16), innerMat);
-  rightLegMesh.position.set(0, -6 * PX, 0);
-  const rightLegOut = new THREE.Mesh(createMinecraftBoxGeometry(4, 12, 4, 0, 32, 0.25), outerMat);
+  rightLegPivot.position.set(-legOffsetX, LEG_H, 0);
+  const rightLegMesh = new THREE.Mesh(
+    createMinecraftBoxGeometry(LEG_W, LEG_H, LEG_D, 0, 16, 4, 12, 4),
+    innerMat
+  );
+  rightLegMesh.position.set(0, -LEG_H * 0.5, 0);
+  const rightLegOut = new THREE.Mesh(
+    createMinecraftBoxGeometry(LEG_W, LEG_H, LEG_D, 0, 32, 4, 12, 4, 0.01),
+    outerMat
+  );
   rightLegOut.position.copy(rightLegMesh.position);
   rightLegPivot.add(rightLegMesh, rightLegOut);
   root.add(rightLegPivot);
@@ -301,29 +350,29 @@ function buildRigFromTexture(skinTex) {
     const flyFactor = flying ? 1 : 0;
 
     // Anchor shortened legs directly to ground y = 0 so sneaking never clips or floats
-    const legScaleY = 1 - 0.17 * blendSneak;
-    const hipY = 12 * PX * legScaleY;
-    const crouchBackZ = -1.6 * PX * blendSneak;
+    const legScaleY = 1 - 0.18 * blendSneak;
+    const hipY = LEG_H * legScaleY;
+    const crouchBackZ = -0.055 * blendSneak;
 
-    const bobAmp = 0.035 * (1 - 0.55 * blendSneak + 0.25 * blendSprint);
+    const bobAmp = 0.042 * (1 - 0.55 * blendSneak + 0.25 * blendSprint);
     const idleBob = Math.sin(idleTime * 2.1) * 0.008 * (1 - blendMove) * breatheAmp;
 
     bodyRoot.position.y = hipY + walkAbs * bobAmp * blendMove + idleBob;
     bodyRoot.position.z = crouchBackZ;
-    bodyRoot.rotation.x = blendSneak * 0.50 + flyFactor * 0.14 * blendMove + blendMove * 0.04 + blendSprint * 0.10;
-    bodyRoot.rotation.y = Math.sin(walkPhase) * 0.055 * blendMove * blendSneak;
+    bodyRoot.rotation.x = blendSneak * 0.42 + flyFactor * 0.14 * blendMove + blendMove * 0.045 + blendSprint * 0.10;
+    bodyRoot.rotation.y = Math.sin(walkPhase) * 0.065 * blendMove * blendSneak;
 
-    // Legs stay grounded under crouched hips with subtle knee-tuck sway
+    // Legs stay grounded under crouched hips with bouncy chibi step swing
     leftLegPivot.position.y = hipY;
     rightLegPivot.position.y = hipY;
     leftLegPivot.position.z = crouchBackZ;
     rightLegPivot.position.z = crouchBackZ;
     leftLegPivot.scale.y = legScaleY;
     rightLegPivot.scale.y = legScaleY;
-    leftLegPivot.rotation.x = -legSwing + airFactor * 0.18 + flyFactor * 0.28 + blendSneak * 0.08;
-    rightLegPivot.rotation.x = legSwing - airFactor * 0.18 + flyFactor * 0.12 + blendSneak * 0.08;
+    leftLegPivot.rotation.x = -legSwing + airFactor * 0.22 + flyFactor * 0.28 + blendSneak * 0.08;
+    rightLegPivot.rotation.x = legSwing - airFactor * 0.22 + flyFactor * 0.12 + blendSneak * 0.08;
 
-    // Arms (braced slightly forward/outward when sneaking; right arm swings when mining/placing)
+    // Arms (slightly flared outward for cute chibi silhouette; right arm swings when mining/placing)
     let actionSwing = 0;
     if (swingPhase > 0) {
       swingPhase = Math.max(0, swingPhase - safeDt * 5.5);
@@ -332,20 +381,21 @@ function buildRigFromTexture(skinTex) {
 
     const sneakArmX = -0.18 * blendSneak;
     const sneakArmZ = 0.09 * blendSneak;
+    const chibiFlare = 0.055;
     leftArmPivot.rotation.x = armSwing + idleArmX * (1 - blendMove) + sneakArmX - airFactor * 0.25 - flyFactor * 0.2;
-    leftArmPivot.rotation.z = -idleArmZ * (1 - blendMove) - sneakArmZ - flyFactor * 0.12;
+    leftArmPivot.rotation.z = (idleArmZ + chibiFlare) * (1 - blendMove) + chibiFlare * blendMove + sneakArmZ + flyFactor * 0.12;
 
     rightArmPivot.rotation.x = -armSwing - idleArmX * (1 - blendMove) + sneakArmX + actionSwing - airFactor * 0.25 - flyFactor * 0.2;
-    rightArmPivot.rotation.z = idleArmZ * (1 - blendMove) + sneakArmZ + flyFactor * 0.12;
+    rightArmPivot.rotation.z = -(idleArmZ + chibiFlare) * (1 - blendMove) - chibiFlare * blendMove - sneakArmZ - flyFactor * 0.12;
 
-    // Head counter-rotates against hunched torso so the player looks straight ahead naturally
+    // Head counter-rotates against hunched torso with cute subtle chibi bob
     const lookBlend = 1 - Math.exp(-12 * safeDt);
     curLookYaw += (lookYaw - curLookYaw) * lookBlend;
     curLookPitch += (lookPitch - curLookPitch) * lookBlend;
-    headPivot.position.y = 12 * PX - 0.55 * PX * blendSneak;
+    headPivot.position.y = TORSO_H - 0.02 * blendSneak;
     headPivot.rotation.y = curLookYaw;
-    headPivot.rotation.x = curLookPitch - 0.44 * blendSneak + Math.sin(idleTime * 1.5) * 0.025 * (1 - blendMove) + Math.abs(walkSin) * 0.03 * blendMove;
-    headPivot.rotation.z = Math.cos(walkPhase) * 0.02 * blendMove * (1 - 0.4 * blendSneak);
+    headPivot.rotation.x = curLookPitch - 0.36 * blendSneak + Math.sin(idleTime * 1.5) * 0.025 * (1 - blendMove) + Math.abs(walkSin) * 0.04 * blendMove;
+    headPivot.rotation.z = Math.cos(walkPhase) * 0.045 * blendMove * (1 - 0.4 * blendSneak);
   }
 
   const classicTex = skinTex;
