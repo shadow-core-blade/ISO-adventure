@@ -30,7 +30,20 @@ export const BLOCK_TYPE_CODE = {
   chest_block: 26,
   glowstone: 27,
   sea_lantern: 28,
-  torch: 29
+  torch: 29,
+  snow: 30,
+  forest_grass: 31,
+  meadow_grass: 32,
+  island_grass: 33,
+  alpine_stone: 34,
+  spruce_leaves: 35,
+  cactus: 36,
+  sandstone: 37,
+  ice: 38,
+  flower_red: 39,
+  flower_yellow: 40,
+  flower_blue: 41,
+  flower_white: 42
 };
 
 export const CODE_TO_BLOCK = Object.fromEntries(
@@ -39,16 +52,16 @@ export const CODE_TO_BLOCK = Object.fromEntries(
 
 // sRGB hex colors used for meshing, particles, and item swatches.
 export const BLOCK_HEX_COLORS = {
-  grass: 0x5ec94c,
-  dirt: 0x845137,
+  grass: 0x62c84e,
+  dirt: 0x865438,
   stone: 0x86909a,
-  sand: 0xf2de93,
-  water: 0x56b5c4,
+  sand: 0xeedd92,
+  water: 0x45aec4,
   cobble: 0x666c70,
   wood: 0xb5854b,
   brick: 0xa64d3f,
-  leaves: 0x3f9638,
-  log: 0x6e4d2b,
+  leaves: 0x3b8f36,
+  log: 0x6a4928,
   birch_log: 0xd9d4c7,
   dark_wood: 0x4f351e,
   gravel: 0x7b7775,
@@ -67,18 +80,31 @@ export const BLOCK_HEX_COLORS = {
   chest_block: 0x9e6b32,
   glowstone: 0xf2b94b,
   sea_lantern: 0xb8f2ee,
-  torch: 0xffd269
+  torch: 0xffd269,
+  snow: 0xeef5fa,
+  forest_grass: 0x3d9941,
+  meadow_grass: 0x7bd150,
+  island_grass: 0x4dc25d,
+  alpine_stone: 0x727d89,
+  spruce_leaves: 0x265e40,
+  cactus: 0x489c3a,
+  sandstone: 0xd6ba74,
+  ice: 0x9ad8ee,
+  flower_red: 0xe04843,
+  flower_yellow: 0xf2d141,
+  flower_blue: 0x538ce0,
+  flower_white: 0xf2f4f7
 };
 
 export const EMISSIVE_BLOCKS = new Set(['torch', 'glowstone', 'sea_lantern']);
-export const NON_SOLID_BLOCKS = new Set(['torch', 'water']);
+export const NON_SOLID_BLOCKS = new Set(['torch', 'water', 'flower_red', 'flower_yellow', 'flower_blue', 'flower_white']);
 
 function srgbToLinearChannel(c) {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
-// Pre-computed linear RGB Float32Arrays indexed by BLOCK_TYPE_CODE (0..29) for terrain-worker.js & game.js.
-export const MAX_BLOCK_CODE = 30;
+// Pre-computed linear RGB Float32Arrays indexed by BLOCK_TYPE_CODE (0..43) for terrain-worker.js & game.js.
+export const MAX_BLOCK_CODE = 44;
 export const BLOCK_LIN_R = new Float32Array(MAX_BLOCK_CODE);
 export const BLOCK_LIN_G = new Float32Array(MAX_BLOCK_CODE);
 export const BLOCK_LIN_B = new Float32Array(MAX_BLOCK_CODE);

@@ -6,7 +6,7 @@
 //      paired with a live 1D terrain voxel cross-section slice (grass/dirt/sand/water).
 
 import { evaluateHeightProfile, sanitizeProfilePoints, clamp01 } from './perlin.js';
-import { sampleTerrainSlice } from './terrain.js';
+import { sampleTerrainSlice, hydrologyAt, BIOME_NAME, BIOME_MAP_COLORS, BIOME_LABEL } from './terrain.js';
 
 function resizeCanvasForDpr(canvas, fallbackW, fallbackH) {
   const rect = canvas.getBoundingClientRect();
@@ -49,6 +49,8 @@ function drawAxisArrow(ctx, x, y, dx, dy, color = 'rgba(255,255,255,0.85)') {
 export function createTerrainGraphs({
   profileCanvas,
   noiseCanvas,
+  biomeMapCanvas,
+  biomeStatsEl,
   statsEl,
   pointLabelEl,
   pointXInput,
@@ -70,7 +72,7 @@ export function createTerrainGraphs({
 
   function getProfileBounds(pts) {
     let minY = -6;
-    let maxY = 8;
+    let maxY = 12;
     for (let i = 0; i < pts.length; i++) {
       if (pts[i][1] < minY) minY = Math.floor(pts[i][1]) - 2;
       if (pts[i][1] > maxY) maxY = Math.ceil(pts[i][1]) + 2;
@@ -106,7 +108,7 @@ export function createTerrainGraphs({
   function renderProfileGraph() {
     if (!profileCanvas) return;
     const cfg = getConfig();
-    const hmOn = cfg.mode === 'classic' || cfg.heightmapEnabled !== false;
+    const hmOn = cfg.mode === 'classic' || (cfg.mode !== 'normal' && cfg.heightmapEnabled !== false) || (cfg.mode === 'normal' && cfg.heightmapEnabled === true);
     const pts = sanitizeProfilePoints(cfg.profilePoints);
     const cliffAngle = cfg.cliffAngle ?? 88;
     syncPointInspector(pts);
@@ -431,7 +433,7 @@ export function createTerrainGraphs({
     const bottomY = h - 22;
     const sliceH = Math.max(36, bottomY - sliceTop);
     const viewMinY = Math.min(seaLevel - 4, minH - 1);
-    const viewMaxY = Math.max(seaLevel + 7, maxH + 2);
+    const viewMaxY = Math.max(seaLevel + 11, maxH + 2);
     const ySpan = Math.max(1, viewMaxY - viewMinY);
     const colW = plotW / slice.length;
     const toY = vy => sliceTop + (1 - (vy - viewMinY) / ySpan) * sliceH;
@@ -466,11 +468,20 @@ export function createTerrainGraphs({
         ctx.fillRect(cx, wTopY, Math.ceil(colW) + 0.5, 1.4);
       }
 
-      ctx.fillStyle = '#754829';
+      ctx.fillStyle = s.biomeName === 'mountain' && s.h > seaLevel + 14
+        ? '#727d89'
+        : s.biomeName === 'sand'
+          ? '#d6ba74'
+          : '#754829';
       ctx.fillRect(cx, topY, Math.ceil(colW) + 0.5, Math.max(0, bottomY - topY));
 
-      ctx.fillStyle = s.isSand ? '#ebd286' : '#57d153';
-      ctx.fillRect(cx, topY, Math.ceil(colW) + 0.5, s.isSand ? 3 : 2.6);
+      const surfHex = s.isSand
+        ? '#ebd286'
+        : s.biomeName === 'snow' || (s.biomeName === 'mountain' && s.h >= seaLevel + 24)
+          ? '#eef5fa'
+          : (BIOME_MAP_COLORS[s.biomeName] || '#57d153');
+      ctx.fillStyle = surfHex;
+      ctx.fillRect(cx, topY, Math.ceil(colW) + 0.5, s.isSand ? 3 : 2.8);
     }
 
     // Center X marker
@@ -518,22 +529,124 @@ export function createTerrainGraphs({
       const waterPct = Math.round((waterCount / total) * 100);
       const waterSandPct = Math.round((waterSandCount / total) * 100);
       const fmt = v => (v > 0 && seaLevel === 0 ? `+${v}` : String(v));
-      const hmOn = cfg.mode === 'classic' || cfg.heightmapEnabled !== false;
-      const formulaLabel = cfg.mode === 'classic'
-        ? 'Classic'
-        : hmOn && perlinOn
-          ? 'y = DefaultHeight + Perlin'
-          : hmOn
-            ? 'y = DefaultHeight(x,z)'
-            : perlinOn
-              ? 'y = perlin(x,z)'
-              : 'y = +5 (Flat)';
+      const hmOn = cfg.mode === 'classic' || (cfg.mode === 'normal' ? cfg.heightmapEnabled === true : cfg.heightmapEnabled !== false);
+      const formulaLabel = cfg.mode === 'normal'
+        ? `Normal World (No Height Map)${cfg.cavesEnabled ? ' · Caves' : ''}${cfg.erosionEnabled ? ' · Erosion' : ''}${cfg.riversEnabled ? ' · Rivers' : ''}`
+        : cfg.mode === 'classic'
+          ? 'Classic'
+          : hmOn && perlinOn
+            ? 'y = DefaultHeight + Perlin'
+            : hmOn
+              ? 'y = DefaultHeight(x,z)'
+              : perlinOn
+                ? 'y = perlin(x,z)'
+                : 'y = +1 (Flat)';
       statsEl.textContent =
-        `${formulaLabel} · Range ${fmt(minH)}..${fmt(maxH)} · Cliff ${maxCliff} blk · Water ${waterPct}% · Dry Sand ${drySandCount}`;
+        `${formulaLabel} · Range ${fmt(minH)}..${fmt(maxH)} · Cliff ${maxCliff} blk · Water ${waterPct}%`;
+    }
+  }
+
+  function renderBiomeMap() {
+    if (!biomeMapCanvas) return;
+    const cfg = getConfig();
+    const center = getSliceCenter ? getSliceCenter() : { x: 0, z: 0 };
+    const { ctx, w, h } = resizeCanvasForDpr(biomeMapCanvas, 340, 260);
+    if (!ctx) return;
+
+    const rows = 56;
+    const aspect = Math.max(1, Math.min(4.2, w / Math.max(1, h)));
+    const cols = Math.round(rows * aspect);
+    const step = 12;
+    const halfCols = cols * 0.5;
+    const halfRows = rows * 0.5;
+    const cx = Math.round(center.x);
+    const cz = Math.round(center.z);
+    const cellW = w / cols;
+    const cellH = h / rows;
+    const seaLevel = cfg.seaLevel ?? 0;
+
+    const counts = {};
+    for (const name of BIOME_NAME) counts[name] = 0;
+    let rivers = 0;
+
+    ctx.fillStyle = '#0d1318';
+    ctx.fillRect(0, 0, w, h);
+
+    for (let gz = 0; gz < rows; gz++) {
+      const wz = Math.round(cz + (gz - halfRows + 0.5) * step);
+      for (let gx = 0; gx < cols; gx++) {
+        const wx = Math.round(cx + (gx - halfCols + 0.5) * step);
+        const info = hydrologyAt(wx, wz);
+        const biomeName = BIOME_NAME[info.biomeId] || 'plain';
+        counts[biomeName]++;
+        if (info.isRiver) rivers++;
+
+        let hex = BIOME_MAP_COLORS[biomeName] || '#62c84e';
+        if (info.isRiver) {
+          hex = '#26b6e0';
+        } else if (biomeName === 'mountain' && info.h >= seaLevel + 24) {
+          hex = '#e8f1f8';
+        } else if (biomeName === 'ocean' && info.h < seaLevel - 8) {
+          hex = '#185978';
+        }
+        ctx.fillStyle = hex;
+        ctx.fillRect(gx * cellW, gz * cellH, Math.ceil(cellW + 0.5), Math.ceil(cellH + 0.5));
+
+        const elevShade = Math.max(-0.18, Math.min(0.2, (info.h - seaLevel) * 0.008));
+        if (Math.abs(elevShade) > 0.015) {
+          ctx.fillStyle = elevShade > 0
+            ? `rgba(255,255,255,${elevShade.toFixed(3)})`
+            : `rgba(0,0,0,${(-elevShade).toFixed(3)})`;
+          ctx.fillRect(gx * cellW, gz * cellH, Math.ceil(cellW + 0.5), Math.ceil(cellH + 0.5));
+        }
+      }
+    }
+
+    // Spawn (0,0) marker
+    const spanX = cols * step;
+    const spanZ = rows * step;
+    const sx = ((0 - (cx - spanX * 0.5)) / spanX) * w;
+    const sz = ((0 - (cz - spanZ * 0.5)) / spanZ) * h;
+    if (sx >= 5 && sx <= w - 5 && sz >= 5 && sz <= h - 5) {
+      ctx.strokeStyle = '#111820';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(sx, sz, 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffe27a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(sx, sz, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Player center crosshair
+    const px = w * 0.5;
+    const py = h * 0.5;
+    ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py);
+    ctx.moveTo(px, py - 6); ctx.lineTo(px, py + 6);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py);
+    ctx.moveTo(px, py - 6); ctx.lineTo(px, py + 6);
+    ctx.stroke();
+
+    if (biomeStatsEl) {
+      const total = Math.max(1, cols * rows);
+      const pct = name => Math.round(((counts[name] || 0) / total) * 100);
+      const parts = ['forest', 'meadow', 'island', 'mountain', 'sand', 'snow', 'ocean', 'plain']
+        .map(k => `${BIOME_LABEL[k]} ${pct(k)}%`);
+      biomeStatsEl.textContent = `${parts.join(' · ')} · Rivers ${rivers}`;
     }
   }
 
   function render() {
+    renderBiomeMap();
     renderProfileGraph();
     renderNoiseCrossSection();
   }

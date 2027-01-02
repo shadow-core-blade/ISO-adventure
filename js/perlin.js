@@ -12,37 +12,38 @@ for (let i = 0; i < 16; i++) {
 }
 
 /**
- * Balanced piecewise-linear DefaultHeight(x, z) profile curve anchored at sea level 0:
- *   - Rare calm stepped water basins (-3 deep center, -1 shallow underwater sand shelf)
- *   - Vast flat emerald meadows (+1) dominating the playable world
- *   - Normal occasional 2-block (+3) and rare 4-block (+5) warm-brown dirt cliff terraces
+ * Perfected stepped piecewise-linear DefaultHeight(x, z) profile curve anchored at sea level 0:
+ *   - Rare calm stepped water basin (-4 deep shelf, -2 shallow underwater sand shelf; ~6.5% water)
+ *   - Broad flat emerald meadow plateau (+1; ~60% of world)
+ *   - Bold upper cliff plateau (+5; 4-block warm dirt cliff walls)
+ *   - High rare mesa plateau (+10; 5-block warm dirt cliff walls)
  * Each entry is [normalizedNoiseValue01, baseElevationY].
  */
 export const DEFAULT_HEIGHT_PROFILE = [
-  [0.00, -3],
-  [0.08, -3],
-  [0.12, -1],
-  [0.15, -1],
-  [0.21, 1],
-  [0.69, 1],
-  [0.75, 3],
-  [0.84, 3],
-  [0.90, 5],
-  [1.00, 5],
+  [0.00, -4],
+  [0.13, -4],
+  [0.16, -2],
+  [0.19, -2],
+  [0.22, 1],
+  [0.60, 1],
+  [0.63, 5],
+  [0.80, 5],
+  [0.83, 10],
+  [1.00, 10],
 ];
 
 export const PROFILE_PRESETS = Object.freeze({
   reference: [
-    [0.00, -3],
-    [0.08, -3],
-    [0.12, -1],
-    [0.15, -1],
-    [0.21, 1],
-    [0.69, 1],
-    [0.75, 3],
-    [0.84, 3],
-    [0.90, 5],
-    [1.00, 5],
+    [0.00, -4],
+    [0.13, -4],
+    [0.16, -2],
+    [0.19, -2],
+    [0.22, 1],
+    [0.60, 1],
+    [0.63, 5],
+    [0.80, 5],
+    [0.83, 10],
+    [1.00, 10],
   ],
   tall_cliffs: [
     [0.00, -10],

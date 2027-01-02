@@ -1508,15 +1508,16 @@
               <div class="settings-card-head">
                 <span class="settings-group-header-left">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-7 4 5 3-4 6 6"/><path d="M3 20h18"/></svg>
-                  <span>Procedural Terrain (Perlin Profile)</span>
+                  <span>Procedural Terrain (Normal Biome World)</span>
                 </span>
               </div>
               <div class="settings-card-body settings-rows-grid">
                 <div class="setting-row">
                   <div class="setting-label"><span>Terrain Generator Mode</span></div>
                   <div class="setting-control">
-                    <select id="terrainModeSelect" class="settings-select" aria-label="Terrain Generator Mode">
-                      <option value="perlin">Perlin Profile (Sea 0)</option>
+                    <select id="terrainModeSelect" class="settings-select" aria-label="Terrain Generator Mode" style="background:rgba(16,22,28,.92);color:#e9eef5;border:1px solid rgba(255,255,255,.22);border-radius:6px;padding:4px 8px;font-size:12px">
+                      <option value="normal" selected>Normal Biome World (No Height Map)</option>
+                      <option value="perlin">Perlin Profile (Legacy)</option>
                       <option value="classic">Classic Terraced (Sea 64)</option>
                     </select>
                   </div>
@@ -1529,12 +1530,43 @@
                   </div>
                 </div>
                 <div class="setting-row">
-                  <div class="setting-label"><span>Height Map (DefaultHeight)</span></div>
-                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainHeightmapToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainHeightmapToggleVal" class="mc-switch-state">On</span></label></div>
+                  <div class="setting-label"><span>Height Map (Legacy Curve)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainHeightmapToggle" type="checkbox"><span class="mc-switch-track"></span></span><span id="terrainHeightmapToggleVal" class="mc-switch-state">Off</span></label></div>
                 </div>
                 <div class="setting-row">
-                  <div class="setting-label"><span>Perlin Noise (Variation)</span></div>
+                  <div class="setting-label"><span>3D Caves (Density Field)</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainCavesToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainCavesToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Hydraulic Erosion</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainErosionToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainErosionToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>River Network</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainRiversToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainRiversToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Perlin Noise (Legacy Variation)</span></div>
                   <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainPerlinToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainPerlinToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row" style="grid-column:1 / -1;border-right:0;flex-direction:column;align-items:stretch;gap:8px;padding-top:10px;padding-bottom:10px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <span style="font-size:12px;font-weight:600;opacity:.92">2D Biome &amp; River Map (FastNoiseLite · OpenSimplex2 · Voronoi · Temp/Moisture)</span>
+                    <span style="font-size:11px;opacity:.68">Spawn (0,0) = Yellow Ring</span>
+                  </div>
+                  <canvas id="terrainBiomeMap" width="340" height="260" style="width:100%;height:260px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0d1318;display:block"></canvas>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;opacity:.86">
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#62c84e;margin-right:4px"></i>Plain (spawn)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#2e8037;margin-right:4px"></i>Forest (common)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#86d959;margin-right:4px"></i>Meadow (normal)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#4dc273;margin-right:4px"></i>Island (normal)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#7c8692;margin-right:4px"></i>Mountain (unrare)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#ead17d;margin-right:4px"></i>Sand (uncommon)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#e8f1f8;margin-right:4px"></i>Snow (uncommon)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#257da3;margin-right:4px"></i>Ocean (rare)</span>
+                    <span><i style="display:inline-block;width:8px;height:8px;background:#26b6e0;margin-right:4px"></i>River</span>
+                  </div>
+                  <div id="terrainBiomeStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Loading biome distribution…</div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Cliff Wall Style</span></div>
@@ -1579,7 +1611,7 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px">
                       <span id="terrainPointLabel" style="font-weight:600;opacity:.88;min-width:64px">Point #1</span>
                       <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">X <input id="terrainPointX" type="number" min="0" max="1" step="0.01" value="0.00" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
-                      <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">Y <input id="terrainPointY" type="number" min="-16" max="32" step="0.5" value="-3" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
+                      <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">Y <input id="terrainPointY" type="number" min="-16" max="32" step="0.5" value="-4" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
                     </div>
                     <div style="display:flex;gap:5px">
                       <button id="terrainAddPointBtn" type="button" class="settings-action-btn" style="padding:3px 8px;font-size:11px">+ Add Point</button>
@@ -1588,16 +1620,16 @@
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap">
                     <span style="font-size:12px;font-weight:600;opacity:.92">FBM Perlin Noise (min..max) &amp; Cross-Section</span>
-                    <span id="terrainGraphStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Range -3..+5</span>
+                    <span id="terrainGraphStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Range -4..+10</span>
                   </div>
                   <canvas id="terrainNoiseGraph" width="340" height="210" style="width:100%;height:210px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0d1318;display:block"></canvas>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Height Profile Angle</span></div>
                   <div class="setting-control" style="gap:6px">
-                    <input id="terrainCliffAngle" type="range" min="1" max="90" step="1" value="72" aria-label="Height Profile Angle Slider">
+                    <input id="terrainCliffAngle" type="range" min="1" max="90" step="1" value="88" aria-label="Height Profile Angle Slider">
                     <div style="display:inline-flex;align-items:center;gap:2px;background:#1f2025;border:1px solid #42444f;border-radius:5px;padding:0 6px;height:26px">
-                      <input id="terrainCliffAngleInput" type="number" min="1" max="90" step="1" value="72" aria-label="Height Profile Angle Degrees" style="width:42px;background:transparent;border:0;color:#f4f5f8;font-family:var(--st-font-mono);font-size:12px;font-weight:700;text-align:right;outline:none">
+                      <input id="terrainCliffAngleInput" type="number" min="1" max="90" step="1" value="88" aria-label="Height Profile Angle Degrees" style="width:42px;background:transparent;border:0;color:#f4f5f8;font-family:var(--st-font-mono);font-size:12px;font-weight:700;text-align:right;outline:none">
                       <span style="font-family:var(--st-font-mono);font-size:12px;font-weight:700;opacity:.78">°</span>
                     </div>
                   </div>
@@ -1614,23 +1646,23 @@
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Octaves</span></div>
-                  <div class="setting-control"><input id="terrainOctaves" type="range" min="1" max="6" step="1" value="2"><output id="terrainOctavesVal">2</output></div>
+                  <div class="setting-control"><input id="terrainOctaves" type="range" min="1" max="6" step="1" value="4"><output id="terrainOctavesVal">4</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Noise Frequency</span></div>
-                  <div class="setting-control"><input id="terrainFrequency" type="range" min="0.005" max="0.06" step="0.001" value="0.020"><output id="terrainFrequencyVal">0.020</output></div>
+                  <div class="setting-control"><input id="terrainFrequency" type="range" min="0.005" max="0.06" step="0.001" value="0.011"><output id="terrainFrequencyVal">0.011</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Lacunarity</span></div>
-                  <div class="setting-control"><input id="terrainLacunarity" type="range" min="1.2" max="3.5" step="0.05" value="2.0"><output id="terrainLacunarityVal">2.00</output></div>
+                  <div class="setting-control"><input id="terrainLacunarity" type="range" min="1.2" max="3.5" step="0.05" value="2.05"><output id="terrainLacunarityVal">2.05</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Persistence</span></div>
-                  <div class="setting-control"><input id="terrainPersistence" type="range" min="0.2" max="0.85" step="0.05" value="0.34"><output id="terrainPersistenceVal">0.34</output></div>
+                  <div class="setting-control"><input id="terrainPersistence" type="range" min="0.2" max="0.85" step="0.05" value="0.48"><output id="terrainPersistenceVal">0.48</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Detail Amplitude</span></div>
-                  <div class="setting-control"><input id="terrainAmplitude" type="range" min="0" max="16" step="0.5" value="1.0"><output id="terrainAmplitudeVal">1.0</output></div>
+                  <div class="setting-control"><input id="terrainAmplitude" type="range" min="0" max="16" step="0.5" value="1.5"><output id="terrainAmplitudeVal">1.5</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Terrain Scale</span></div>
@@ -1642,18 +1674,18 @@
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Domain Warp</span></div>
-                  <div class="setting-control"><input id="terrainWarpStrength" type="range" min="0" max="48" step="1" value="10"><output id="terrainWarpStrengthVal">10</output></div>
+                  <div class="setting-control"><input id="terrainWarpStrength" type="range" min="0" max="64" step="1" value="28"><output id="terrainWarpStrengthVal">28</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Min Height Limit</span></div>
-                  <div class="setting-control"><input id="terrainMinHeight" type="range" min="-64" max="0" step="2" value="-16"><output id="terrainMinHeightVal">-16</output></div>
+                  <div class="setting-control"><input id="terrainMinHeight" type="range" min="-64" max="-8" step="2" value="-48"><output id="terrainMinHeightVal">-48</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Max Height Limit</span></div>
-                  <div class="setting-control"><input id="terrainMaxHeight" type="range" min="6" max="128" step="2" value="32"><output id="terrainMaxHeightVal">32</output></div>
+                  <div class="setting-control"><input id="terrainMaxHeight" type="range" min="24" max="128" step="2" value="96"><output id="terrainMaxHeightVal">96</output></div>
                 </div>
               </div>
-              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Vast emerald meadows with rare turquoise water basins, normal terraced dirt cliffs (-3, -1, +1, +3, +5), and crisp 1×1 tile grid lines. Sand stays strictly underwater in grass biomes, and appears on dry land only inside rare cohesive sand biomes.</p>
+              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Normal procedural world with no height map: FastNoiseLite, OpenSimplex2 2D/3D, Domain Warping, FBM, Ridged Multifractal mountains, Voronoi biome regions, Temperature &amp; Moisture maps, 3D density caves, Hydraulic Erosion valleys, and flowing River Networks across 8 biomes (Plain spawn, Forest common, Meadow &amp; Island normal, Mountain unrare, Sand &amp; Snow uncommon, Ocean rare).</p>
             </div>
             <div class="settings-card">
               <div class="settings-card-head">

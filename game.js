@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {settings,OPT_PRESETS,saveSettings,setSettingsDraftMode,resetSettings,createStarterInventorySlots,DEFAULT_KEYBINDS,DEFAULT_CONTROLLER_BINDS} from './js/settings.js';
 import {DEFAULT_HEIGHT_PROFILE,PROFILE_PRESETS,sanitizeProfilePoints} from './js/perlin.js';
-import {hash,smooth,noise,height,biome,WORLD_SEED,hydrologyAt,staticWaterAt,isSubmergedSandAt,WATER_KIND,NO_WATER_TOP,DEFAULT_TERRAIN_CONFIG,setTerrainConfig,getTerrainConfig,getTerrainConfigVersion,getSeaLevel} from './js/terrain.js';
+import {hash,smooth,noise,height,biome,WORLD_SEED,hydrologyAt,staticWaterAt,isSubmergedSandAt,terrainBlockCodeAt,collectChunkBiomeProps,isCaveAt,hasExposedCaveInColumn,BIOME_ID,BIOME_LABEL,BIOME_RARITY,WATER_KIND,NO_WATER_TOP,DEFAULT_TERRAIN_CONFIG,setTerrainConfig,getTerrainConfig,getTerrainConfigVersion,getSeaLevel} from './js/terrain.js';
 import {createTerrainGraphs} from './js/terrain-graph.js';
 import {loadPlayerModel,normalizeSkinFileToDataUrl} from './js/player-model.js';
 import {SURVIVAL_MAX_HP,SURVIVAL_MAX_HUNGER,getFoodStats,calcFallDamage,getVitalIconStates,eatFoodState,stepSurvivalNeeds} from './js/survival.js';
@@ -33,9 +33,9 @@ import {createHorizonOcclusionCuller} from './js/occlusion-culler.js';
 import {WATER_TICK_MS,createWaterSim,getWaterSurfaceHeight,buildWaterGeometryData,computeWaterSubmersion,stepWaterBuoyancyAndDrag} from './js/water.js';
 const audio=createAudioEngine(settings);
 function buildTerrainConfigFromSettings(){
- const mode=settings.terrainMode==='classic'?'classic':'perlin';
- const minH=Math.max(-64,Math.min(0,Math.round(Number.isFinite(Number(settings.terrainMinHeight))?Number(settings.terrainMinHeight):DEFAULT_TERRAIN_CONFIG.minHeight)));
- const maxH=Math.max(Math.max(minH+8,6),Math.min(128,Math.round(Number.isFinite(Number(settings.terrainMaxHeight))?Number(settings.terrainMaxHeight):DEFAULT_TERRAIN_CONFIG.maxHeight)));
+ const mode=settings.terrainMode==='classic'?'classic':settings.terrainMode==='perlin'?'perlin':'normal';
+ const minH=Math.max(-64,Math.min(-8,Math.round(Number.isFinite(Number(settings.terrainMinHeight))?Number(settings.terrainMinHeight):DEFAULT_TERRAIN_CONFIG.minHeight)));
+ const maxH=Math.max(Math.max(minH+16,24),Math.min(128,Math.round(Number.isFinite(Number(settings.terrainMaxHeight))?Number(settings.terrainMaxHeight):DEFAULT_TERRAIN_CONFIG.maxHeight)));
  return {
   mode,
   seed:Number.isFinite(Number(settings.terrainSeed))?(Math.round(Number(settings.terrainSeed))|0):DEFAULT_TERRAIN_CONFIG.seed,
@@ -48,12 +48,15 @@ function buildTerrainConfigFromSettings(){
   cliffAngle:Math.max(1,Math.min(90,Math.round(Number.isFinite(Number(settings.terrainCliffAngle))?Number(settings.terrainCliffAngle):DEFAULT_TERRAIN_CONFIG.cliffAngle))),
   mapRotation:((Math.round(Number.isFinite(Number(settings.terrainMapRotation))?Number(settings.terrainMapRotation):DEFAULT_TERRAIN_CONFIG.mapRotation)%360)+360)%360,
   cliffSharpness:Math.max(0,Math.min(0.45,Number.isFinite(Number(settings.terrainCliffSharpness))?Number(settings.terrainCliffSharpness):DEFAULT_TERRAIN_CONFIG.cliffSharpness)),
-  warpStrength:Math.max(0,Math.min(48,Number.isFinite(Number(settings.terrainWarpStrength))?Number(settings.terrainWarpStrength):DEFAULT_TERRAIN_CONFIG.warpStrength)),
+  warpStrength:Math.max(0,Math.min(64,Number.isFinite(Number(settings.terrainWarpStrength))?Number(settings.terrainWarpStrength):DEFAULT_TERRAIN_CONFIG.warpStrength)),
   minHeight:minH,
   maxHeight:maxH,
   seaLevel:mode==='classic'?64:0,
-  heightmapEnabled:settings.terrainHeightmapEnabled!==false,
+  heightmapEnabled:mode==='normal'?settings.terrainHeightmapEnabled===true:settings.terrainHeightmapEnabled!==false,
   perlinEnabled:settings.terrainPerlinEnabled!==false,
+  cavesEnabled:settings.terrainCavesEnabled!==false,
+  erosionEnabled:settings.terrainErosionEnabled!==false,
+  riversEnabled:settings.terrainRiversEnabled!==false,
   sandBiomesEnabled:settings.terrainSandBiomes!==false,
   sandCoverage:Math.max(0,Math.min(0.65,(Number.isFinite(Number(settings.terrainSandCoverage))?Number(settings.terrainSandCoverage):14)/100)),
   cliffStyle:settings.terrainCliffStyle==='stone'?'stone':'dirt',
@@ -1272,9 +1275,17 @@ function wakeLocalStaticWaterNeighbors(x,y,z){
   }
  }
 }
-function block(x,y,z){if(y<MIN_Y)return null;if(unifiedWaterAt(x,y,z))return 'water';if(edits.size){const k=key(x,y,z);if(edits.has(k))return edits.get(k)}const h=height(x,z);if(y>h)return null;if(isSubmergedSandAt(x,y,z))return 'sand';if(y===h)return 'grass';if(y>h-4)return 'dirt';return 'stone'}
-function isSolidBlockType(t){return t!==null&&t!=='torch'&&t!=='water'}
-function isOpaqueBlockType(t){return t!==null&&t!=='torch'&&t!=='water'}
+const isFlowerType=t=>t==='flower_red'||t==='flower_yellow'||t==='flower_blue'||t==='flower_white';
+const isSplitTopType=t=>t==='grass'||t==='forest_grass'||t==='meadow_grass'||t==='island_grass'||t==='snow';
+function block(x,y,z){
+ if(y<MIN_Y)return null;
+ if(unifiedWaterAt(x,y,z))return 'water';
+ if(edits.size){const k=key(x,y,z);if(edits.has(k))return edits.get(k)}
+ const code=terrainBlockCodeAt(x,y,z);
+ return code>0?(CODE_TO_BLOCK[code]||null):null;
+}
+function isSolidBlockType(t){return t!==null&&!NON_SOLID_BLOCKS.has(t)}
+function isOpaqueBlockType(t){return t!==null&&!NON_SOLID_BLOCKS.has(t)}
 const colors=Object.fromEntries(Object.entries(BLOCK_HEX_COLORS).map(([k,hex])=>[k,new THREE.Color(hex)]));
 const faces=[
 {d:[1,0,0],v:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},{d:[-1,0,0],v:[[0,0,1],[0,1,1],[0,1,0],[0,0,0]]},
@@ -1285,14 +1296,26 @@ const syncEditedMerger=createEditedSliceMerger(CH);
 const syncOutlineMerger=createOutlineSpanMerger(CH);
 function buildFastTerrainChunk(cx,cz){
  const x0=cx*CH,z0=cz*CH,stride=fastGreedyWS.stride,heights=fastGreedyWS.heights;
- // Edited voxels use the full voxel mesher; untouched procedural terrain uses Binary Greedy 4.0.
  if(editsByChunk.size){
   for(let ecx=cx-1;ecx<=cx+1;ecx++)for(let ecz=cz-1;ecz<=cz+1;ecz++){
    const editKeys=editsByChunk.get(chunkKey(ecx,ecz));if(!editKeys)continue;
    for(const vk of editKeys){const ex=decodeVoxelX(vk),ez=decodeVoxelZ(vk);if(ex>=x0-1&&ex<=x0+CH&&ez>=z0-1&&ez<=z0+CH)return null}
   }
  }
- const sandGrid=new Uint8Array((CH+2)*(CH+2)),wTopGrid=new Int16Array((CH+2)*(CH+2));
+ const cfg=getTerrainConfig();
+ const isNormal=cfg.mode==='normal';
+ if(isNormal){
+  let hasProp=false;
+  collectChunkBiomeProps(cx,cz,CH,()=>{hasProp=true});
+  if(hasProp)return null;
+  if(cfg.cavesEnabled!==false){
+   for(let lx=0;lx<CH;lx+=2)for(let lz=0;lz<CH;lz+=2){
+    const wx=x0+lx,wz=z0+lz;
+    if(hasExposedCaveInColumn(wx,wz,height(wx,wz)))return null;
+   }
+  }
+ }
+ const sandGrid=new Uint8Array((CH+2)*(CH+2)),wTopGrid=new Int16Array((CH+2)*(CH+2)),surfGrid=new Uint8Array((CH+2)*(CH+2)),biomeIdGrid=new Uint8Array((CH+2)*(CH+2));
  for(let x=-1;x<=CH;x++){
   const row=(x+1)*stride;
   for(let z=-1;z<=CH;z++){
@@ -1301,6 +1324,8 @@ function buildFastTerrainChunk(cx,cz){
    heights[gi]=info.h;
    sandGrid[gi]=info.isSand?1:0;
    wTopGrid[gi]=info.waterTop;
+   surfGrid[gi]=info.surfaceCode??(info.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);
+   biomeIdGrid[gi]=info.biomeId??BIOME_ID.PLAIN;
   }
  }
  const positions=[],normals=[],cols=[],aoValues=[],indices=[],edgePositions=[];let count=0;
@@ -1322,21 +1347,22 @@ function buildFastTerrainChunk(cx,cz){
   halfOW,
   onTopQuad:(x,z,w,d,h,a0,a1,a2,a3)=>{
    const wx=x0+x,wz=z0+z,top=h+1;
-   const isSand=sandGrid[(x+1)*stride+(z+1)]===1;
+   const sc=surfGrid[(x+1)*stride+(z+1)];
    if(w>1||d>1){
     let mixed=false;
     for(let dx=0;dx<w&&!mixed;dx++)for(let dz=0;dz<d;dz++){
-     if((sandGrid[(x+dx+1)*stride+(z+dz+1)]===1)!==isSand){mixed=true;break;}
+     if(surfGrid[(x+dx+1)*stride+(z+dz+1)]!==sc){mixed=true;break;}
     }
     if(mixed){
      for(let dx=0;dx<w;dx++)for(let dz=0;dz<d;dz++){
-      const cCol=sandGrid[(x+dx+1)*stride+(z+dz+1)]===1?colors.sand:colors.grass;
+      const cSc=surfGrid[(x+dx+1)*stride+(z+dz+1)];
+      const cCol=colors[CODE_TO_BLOCK[cSc]||'grass']||colors.grass;
       addQuad([[wx+dx,top,wz+dz+1],[wx+dx+1,top,wz+dz+1],[wx+dx+1,top,wz+dz],[wx+dx,top,wz+dz]],[0,1,0],cCol,1.13,a0,a1,a2,a3);
      }
      return;
     }
    }
-   addQuad([[wx,top,wz+d],[wx+w,top,wz+d],[wx+w,top,wz],[wx,top,wz]],[0,1,0],isSand?colors.sand:colors.grass,1.13,a0,a1,a2,a3);
+   addQuad([[wx,top,wz+d],[wx+w,top,wz+d],[wx+w,top,wz],[wx,top,wz]],[0,1,0],colors[CODE_TO_BLOCK[sc]||'grass']||colors.grass,1.13,a0,a1,a2,a3);
   },
   onCliffSpan:(dir,x,z,len,lo,h,bL,bR,tL,tR)=>{
    const n=cliffNorms[dir],shade=cliffShades[dir],top=h+1;
@@ -1353,6 +1379,10 @@ function buildFastTerrainChunk(cx,cz){
     addQuad(pts,n,color,shade,ar,ahR,ahL,al);
    };
    const gi=(x+1)*stride+(z+1);
+   const sc=surfGrid[gi];
+   const bid=biomeIdGrid[gi];
+   const sType=CODE_TO_BLOCK[sc]||'grass';
+   if(sType==='alpine_stone'||sType==='stone'){emitBand(lo,top,colors[sType]||colors.stone);return}
    if(sandGrid[gi]===1){
     const wt=wTopGrid[gi];
     if(wt!==NO_WATER_TOP&&wt>h){
@@ -1363,6 +1393,14 @@ function buildFastTerrainChunk(cx,cz){
      if(sandLo<top)emitBand(sandLo,top,colors.sand);
      return;
     }
+    if(isNormal&&bid===BIOME_ID.SAND){
+     const ssTop=h-3;
+     if(lo<ssTop)emitBand(lo,ssTop,colors.stone);
+     const ssLo=Math.max(lo,ssTop);
+     if(ssLo<h)emitBand(ssLo,h,colors.sandstone||colors.dirt);
+     emitBand(Math.max(lo,h),top,colors.sand);
+     return;
+    }
     if(simpleCliffs){if(lo<h)emitBand(lo,h,colors.dirt);emitBand(Math.max(lo,h),top,colors.sand);return}
     const stoneTop=h-3;
     if(lo<stoneTop)emitBand(lo,stoneTop,colors.stone);
@@ -1371,12 +1409,17 @@ function buildFastTerrainChunk(cx,cz){
     emitBand(Math.max(lo,h),top,colors.sand);
     return;
    }
-   if(simpleCliffs){emitBand(lo,top,colors.dirt);return}
+   if(simpleCliffs){emitBand(lo,top,isSplitTopType(sType)?colors.dirt:(colors[sType]||colors.dirt));return}
    const stoneTop=h-3;
-   if(lo<stoneTop)emitBand(lo,stoneTop,colors.stone);
+   if(lo<stoneTop)emitBand(lo,stoneTop,(isNormal&&bid===BIOME_ID.MOUNTAIN)?(colors.alpine_stone||colors.stone):colors.stone);
    const dirtStart=Math.max(lo,stoneTop);
-   if(dirtStart<h+.75)emitBand(dirtStart,h+.75,colors.dirt);
-   emitBand(h+.75,top,colors.grass);
+   if(isSplitTopType(sType)){
+    const underCol=(sType==='snow'&&bid===BIOME_ID.MOUNTAIN)?(colors.alpine_stone||colors.stone):colors.dirt;
+    if(dirtStart<h+.75)emitBand(dirtStart,h+.75,underCol);
+    emitBand(h+.75,top,colors[sType]||colors.grass);
+    return;
+   }
+   emitBand(lo,top,colors[sType]||colors.dirt);
   },
   onOutlineSpan:(dir,x,z,len,h)=>{
    const y=h+1+edgeY,wx=x0+x,wz=z0+z;
@@ -1426,25 +1469,60 @@ function getSharedQuadIndexAttr(){
 }
 function build(cx,cz){
  const fastMesh=buildFastTerrainChunk(cx,cz);if(fastMesh)return fastMesh;
-const x0=cx*CH,z0=cz*CH,hs=new Int16Array((CH+2)*(CH+2)),bs=new Uint8Array((CH+2)*(CH+2));
+const x0=cx*CH,z0=cz*CH,hs=new Int16Array((CH+2)*(CH+2)),bs=new Uint8Array((CH+2)*(CH+2)),sGrid=new Uint8Array((CH+2)*(CH+2)),bGrid=new Uint8Array((CH+2)*(CH+2)),wtGrid=new Int16Array((CH+2)*(CH+2));
 const idx=(x,z)=>(x+1)*(CH+2)+(z+1);
-for(let x=-1;x<=CH;x++)for(let z=-1;z<=CH;z++){let wx=x0+x,wz=z0+z,h=height(wx,wz);hs[idx(x,z)]=h;bs[idx(x,z)]=biome(wx,wz,h)==='sand'?1:0}
-const typeAt=(x,y,z)=>{const k=key(x,y,z);if(edits.has(k))return edits.get(k);let lx=x-x0,lz=z-z0;if(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH){let i=idx(lx,lz),h=hs[i];if(y<MIN_Y||y>h)return null;if(y===h)return bs[i]?'sand':'grass';if(y>h-4)return bs[i]?'sand':'dirt';return 'stone'}return block(x,y,z)};
-const isOpaqueAt=(x,y,z)=>{const t=typeAt(x,y,z);return t!==null&&t!=='torch'&&t!=='water'};
-const editTops=new Map(),editedCandidateYs=new Map(),emissiveSources=[];
+for(let x=-1;x<=CH;x++)for(let z=-1;z<=CH;z++){let wx=x0+x,wz=z0+z,inf=hydrologyAt(wx,wz),gi=idx(x,z);hs[gi]=inf.h;bs[gi]=inf.isSand?1:0;sGrid[gi]=inf.surfaceCode??(inf.isSand?BLOCK_TYPE_CODE.sand:BLOCK_TYPE_CODE.grass);bGrid[gi]=inf.biomeId??BIOME_ID.PLAIN;wtGrid[gi]=inf.waterTop}
+const cfg=getTerrainConfig();
+const isNormal=cfg.mode==='normal';
+const cavesOn=isNormal&&cfg.cavesEnabled!==false;
+const propMap=new Map(),editTops=new Map(),editedCandidateYs=new Map(),emissiveSources=[];
+const addCand=(wx,wy,wz)=>{
+ if(wx<x0||wx>=x0+CH||wz<z0||wz>=z0+CH)return;
+ const candidateColumn=colKey(wx,wz);let ys=editedCandidateYs.get(candidateColumn);
+ if(!ys){ys=new Set();editedCandidateYs.set(candidateColumn,ys)}
+ ys.add(wy);
+};
+if(isNormal){
+ collectChunkBiomeProps(cx,cz,CH,(px,py,pz,pc)=>{
+  const pName=CODE_TO_BLOCK[pc];
+  if(!pName)return;
+  propMap.set(key(px,py,pz),pName);
+  addCand(px,py,pz);
+  if(!NON_SOLID_BLOCKS.has(pName)){const ck=colKey(px,pz);editTops.set(ck,Math.max(editTops.get(ck)??(MIN_Y-1),py))}
+ });
+}
+const typeAt=(x,y,z)=>{
+ const k=key(x,y,z);
+ if(edits.has(k))return edits.get(k);
+ if(y<MIN_Y)return null;
+ let lx=x-x0,lz=z-z0;
+ if(lx>=-1&&lx<=CH&&lz>=-1&&lz<=CH){
+  let i=idx(lx,lz),h=hs[i];
+  if(y>h){const pv=propMap.get(k);return pv||null}
+  if(cavesOn&&isCaveAt(x,y,z,h))return null;
+  if(isNormal){
+   if(y===h)return CODE_TO_BLOCK[sGrid[i]]||'grass';
+   const bid=bGrid[i];
+   if(bid===BIOME_ID.SAND)return y>h-4?'sand':y>h-10?'sandstone':'stone';
+   if(bid===BIOME_ID.MOUNTAIN&&(h>=cfg.seaLevel+14||sGrid[i]===BLOCK_TYPE_CODE.alpine_stone))return 'alpine_stone';
+   if(wtGrid[i]!==NO_WATER_TOP&&wtGrid[i]>h)return y>=h-1?'sand':'stone';
+   if(y>h-4)return 'dirt';
+   return 'stone';
+  }
+  if(y===h)return bs[i]?'sand':'grass';
+  if(y>h-4)return bs[i]?'sand':'dirt';
+  return 'stone';
+ }
+ return block(x,y,z);
+};
+const isOpaqueAt=(x,y,z)=>{const t=typeAt(x,y,z);return t!==null&&!NON_SOLID_BLOCKS.has(t)};
 for(let ecx=cx-1;ecx<=cx+1;ecx++)for(let ecz=cz-1;ecz<=cz+1;ecz++){
  const editKeys=editsByChunk.get(chunkKey(ecx,ecz));if(!editKeys)continue;
  for(const k of editKeys){
   const ex=decodeVoxelX(k),ey=decodeVoxelY(k),ez=decodeVoxelZ(k),value=edits.get(k),col=colKey(ex,ez);
   if(value&&EMISSIVE_BLOCKS.has(value))emissiveSources.push(ex,ey,ez);
-  if(ecx===cx&&ecz===cz&&value&&value!=='torch'&&value!=='water')editTops.set(col,Math.max(editTops.get(col)??(MIN_Y-1),ey));
-  for(const [dx,dz,dy] of [[0,0,0],[0,0,-1],[0,0,1],[-1,0,0],[1,0,0],[0,-1,0],[0,1,0]]){
-   const wx=ex+dx,wz=ez+dz,y=ey+dy;
-   if(wx<x0||wx>=x0+CH||wz<z0||wz>=z0+CH)continue;
-   const candidateColumn=colKey(wx,wz);let ys=editedCandidateYs.get(candidateColumn);
-   if(!ys){ys=new Set();editedCandidateYs.set(candidateColumn,ys)}
-   ys.add(y);
-  }
+  if(ecx===cx&&ecz===cz&&value&&!NON_SOLID_BLOCKS.has(value))editTops.set(col,Math.max(editTops.get(col)??(MIN_Y-1),ey));
+  for(const [dx,dz,dy] of [[0,0,0],[0,0,-1],[0,0,1],[-1,0,0],[1,0,0],[0,-1,0],[0,1,0]])addCand(ex+dx,ey+dy,ez+dz);
  }
 }
 const blocks=[];
@@ -1459,6 +1537,9 @@ for(let x=0;x<CH;x++)for(let z=0;z<CH;z++){
  for(const nh of [hs[idx(x+1,z)],hs[idx(x-1,z)],hs[idx(x,z+1)],hs[idx(x,z-1)]]){
   for(let y=Math.max(MIN_Y,nh+1);y<=h;y++)candidates.add(y);
  }
+ if(cavesOn&&hasExposedCaveInColumn(wx,wz,baseH)){
+  for(let y=Math.max(MIN_Y,baseH-9);y<=baseH;y++)candidates.add(y);
+ }
  if(x===0&&!loaded.has(chunkKey(cx-1,cz))||x===CH-1&&!loaded.has(chunkKey(cx+1,cz))||z===0&&!loaded.has(chunkKey(cx,cz-1))||z===CH-1&&!loaded.has(chunkKey(cx,cz+1))){
   for(let y=MIN_Y;y<=h;y++)candidates.add(y);
  }
@@ -1466,7 +1547,7 @@ for(let x=0;x<CH;x++)for(let z=0;z<CH;z++){
  if(editedYs)for(const y of editedYs)if(y>=MIN_Y&&y<=MAX)candidates.add(y);
  for(const y of candidates){
   const type=typeAt(wx,y,wz);if(!type||type==='water')continue;
-  if(type==='torch'||(y>MIN_Y&&!isOpaqueAt(wx,y-1,wz))||!isOpaqueAt(wx,y+1,wz)||
+  if(NON_SOLID_BLOCKS.has(type)||(y>MIN_Y&&!isOpaqueAt(wx,y-1,wz))||!isOpaqueAt(wx,y+1,wz)||
      hasExposedNeighbor(wx+1,y,wz)||hasExposedNeighbor(wx-1,y,wz)||
      hasExposedNeighbor(wx,y,wz+1)||hasExposedNeighbor(wx,y,wz-1)){
    blocks.push([wx,y,wz,type]);
@@ -1481,7 +1562,7 @@ const isSkyOpenAt=(x,y,z)=>{
  const ck=colKey(x,z);
  const top=Math.max(height(x,z),columnEditTops.get(ck)??(MIN_Y-1));
  if(y>top)return true;
- if(!editsByColumn.has(ck))return false;
+ if(!editsByColumn.has(ck)&&propMap.size===0&&!cavesOn)return false;
  for(let cy=y;cy<=top;cy++){if(isOpaqueAt(x,cy,z))return false}
  return true;
 };
@@ -1558,7 +1639,7 @@ const emitBoxSync=(bx0,by0,bz0,bx1,by1,bz1,cr,cg,cb,sl)=>{
 };
 
 let editedGreedyQuads=0,editedNaiveFaces=0;
-// Binary Greedy 4.0: Top faces (+Y) coalesced across 2D horizontal XZ bitmasks + custom 3D torch pillars
+// Binary Greedy 4.0: Top faces (+Y) coalesced across 2D horizontal XZ bitmasks + custom 3D torches & flowers
 const fvTop=faces[2].v;
 for(let i=0;i<blocks.length;i++){
  const b=blocks[i],x=b[0],y=b[1],z=b[2],type=b[3];
@@ -1566,6 +1647,13 @@ for(let i=0;i<blocks.length;i++){
  if(type==='torch'){
   emitBoxSync(x+0.42,y,z+0.42,x+0.58,y+0.60,z+0.58,0.26,0.10,0.03,0.92);
   emitBoxSync(x+0.40,y+0.60,z+0.40,x+0.60,y+0.82,z+0.60,1.0,0.78,0.18,1.0);
+  editedGreedyQuads+=12;editedNaiveFaces+=12;
+  continue;
+ }
+ if(isFlowerType(type)){
+  const fCol=colors[type]||colors.flower_yellow;
+  emitBoxSync(x+0.44,y,z+0.44,x+0.56,y+0.34,z+0.56,0.06,0.26,0.04,0.96);
+  emitBoxSync(x+0.30,y+0.30,z+0.30,x+0.70,y+0.54,z+0.70,fCol.r,fCol.g,fCol.b,1.0);
   editedGreedyQuads+=12;editedNaiveFaces+=12;
   continue;
  }
@@ -1580,7 +1668,7 @@ for(let i=0;i<blocks.length;i++){
  const k3=vertexAOLvlSync(x,ny,z,-1,0,0,0,0,-1);
  if(k0===k1&&k1===k2&&k2===k3){
   const slByte=packSLByte(sl);
-  const bKey=(((((y-MIN_Y)&255)<<5)|(tCode&31))<<2|(k0&3))*256+slByte;
+  const bKey=(((((y-MIN_Y)&255)<<6)|(tCode&63))<<2|(k0&3))*256+slByte;
   addHorizGreedyCell(syncEditedMerger,bKey,x-x0,z-z0);
  }else{
   const color=(type==='log'||type==='birch_log')?colors.wood:(colors[type]||colors.stone);
@@ -1599,8 +1687,8 @@ editedGreedyQuads+=flushHorizGreedyBuckets(syncEditedMerger,(bKey,lx,lz,w,d)=>{
  const slByte=bKey&255;
  const high=Math.floor(bKey/256);
  const aoF=aoLevelToFloat(high&3);
- const tCode=(high>>>2)&31;
- const y=((high>>>7)&255)+MIN_Y;
+ const tCode=(high>>>2)&63;
+ const y=((high>>>8)&255)+MIN_Y;
  const type=CODE_TO_BLOCK[tCode]||'stone';
  const color=(type==='log'||type==='birch_log')?colors.wood:(colors[type]||colors.stone);
  const sl=slByte/255;
@@ -1628,7 +1716,7 @@ for(let fi=0;fi<faces.length;fi++){
  const verticalOnU=Math.abs(uy)>Math.abs(vy);
  for(let i=0;i<blocks.length;i++){
   const b=blocks[i],x=b[0],y=b[1],z=b[2],type=b[3];
-  if(type==='torch'||type==='water')continue;
+  if(NON_SOLID_BLOCKS.has(type))continue;
   if(fi===3&&y<=MIN_Y)continue;
   const ax=x+nx,ay=y+ny,az=z+nz;
   const neighborExists=isOpaqueAt(ax,ay,az);
@@ -1643,17 +1731,18 @@ for(let fi=0;fi<faces.length;fi++){
   const k3=vertexAOLvlSync(ax,ay,az,du0x,du0y,du0z,dv1x,dv1y,dv1z);
   const sl=EMISSIVE_BLOCKS.has(type)?1:getAirSkyLight(ax,ay,az);
   const uniformAO=(k0===k1&&k1===k2&&k2===k3);
+  const splitLip=isSplitTopType(type)&&ny===0;
   if(fi===3&&uniformAO){
    const slByte=packSLByte(sl);
-   const bKey=(((((y-MIN_Y)&255)<<5)|(tCode&31))<<2|(k0&3))*256+slByte;
+   const bKey=(((((y-MIN_Y)&255)<<6)|(tCode&63))<<2|(k0&3))*256+slByte;
    addHorizGreedyCell(syncEditedMerger,bKey,x-x0,z-z0);
    continue;
   }
-  if(fi!==3&&!(type==='grass'&&ny===0)&&uniformAO){
+  if(fi!==3&&!splitLip&&uniformAO){
    const plane=(fi===0||fi===1)?(x-x0):(z-z0);
    const horizBit=(fi===0||fi===1)?(z-z0):(x-x0);
    const slByte=packSLByte(sl);
-   const sigKey=((((((plane&15)<<5)|(tCode&31))<<2)|(k0&3))<<8)|slByte;
+   const sigKey=((((((plane&15)<<6)|(tCode&63))<<2)|(k0&3))<<8)|slByte;
    addVertGreedyCell(syncEditedMerger,sigKey,y,horizBit);
    continue;
   }
@@ -1662,7 +1751,7 @@ for(let fi=0;fi<faces.length;fi++){
   const p1x=x+fv[1][0],p1y=y+fv[1][1],p1z=z+fv[1][2];
   const p2x=x+fv[2][0],p2y=y+fv[2][1],p2z=z+fv[2][2];
   const p3x=x+fv[3][0],p3y=y+fv[3][1],p3z=z+fv[3][2];
-  if(type==='grass'&&ny===0){
+  if(splitLip){
    const topY=Math.max(p0y,p1y,p2y,p3y),cutY=topY-0.25;
    const lowAx=p0x,lowAy=p0y,lowAz=p0z;
    const lowBx=verticalOnU?p3x:p1x,lowBy=verticalOnU?p3y:p1y,lowBz=verticalOnU?p3z:p1z;
@@ -1675,7 +1764,7 @@ for(let fi=0;fi<faces.length;fi++){
    const aoLowA=a0,aoLowB=verticalOnU?a3:a1;
    const aoHighA=verticalOnU?a1:a3,aoHighB=a2;
    const aoMidA=aoLowA+(aoHighA-aoLowA)*tA,aoMidB=aoLowB+(aoHighB-aoLowB)*tB;
-   const dCol=colors.dirt,gCol=colors.grass;
+   const dCol=colors.dirt,gCol=colors[type]||colors.grass;
    if(verticalOnU){
     emitQuadSync(p0x,p0y,p0z,midAx,midAy,midAz,midBx,midBy,midBz,p3x,p3y,p3z,nx,ny,nz,dCol.r*shade,dCol.g*shade,dCol.b*shade,aoLowA,aoMidA,aoMidB,aoLowB,sl);
     emitQuadSync(midAx,midAy,midAz,p1x,p1y,p1z,p2x,p2y,p2z,midBx,midBy,midBz,nx,ny,nz,gCol.r*shade,gCol.g*shade,gCol.b*shade,aoMidA,aoHighA,aoHighB,aoMidB,sl);
@@ -1695,8 +1784,8 @@ for(let fi=0;fi<faces.length;fi++){
    const slByte=bKey&255;
    const high=Math.floor(bKey/256);
    const aoF=aoLevelToFloat(high&3);
-   const tCode=(high>>>2)&31;
-   const y=((high>>>7)&255)+MIN_Y;
+   const tCode=(high>>>2)&63;
+   const y=((high>>>8)&255)+MIN_Y;
    const color=colors[CODE_TO_BLOCK[tCode]||'stone']||colors.stone;
    const sl=slByte/255;
    const wx0=x0+lx,wx1=wx0+w,wz0=z0+lz,wz1=wz0+d;
@@ -1706,8 +1795,8 @@ for(let fi=0;fi<faces.length;fi++){
   editedGreedyQuads+=flushVertGreedyBuckets(syncEditedMerger,(sigKey,hStart,startY,hLen,hY)=>{
    const slByte=sigKey&255;
    const aoF=aoLevelToFloat((sigKey>>>8)&3);
-   const tCode=(sigKey>>>10)&31;
-   const plane=(sigKey>>>15)&15;
+   const tCode=(sigKey>>>10)&63;
+   const plane=(sigKey>>>16)&15;
    const color=colors[CODE_TO_BLOCK[tCode]||'stone']||colors.stone;
    const sl=slByte/255;
    const cr=color.r*shade,cg=color.g*shade,cb=color.b*shade;
@@ -1741,7 +1830,7 @@ mesh.userData.edgeSkirts={};
 const edgePositions=[],edgeSkyValues=[];
 const edgeWidth=settings.outlinesEnabled===false?0:settings.outlineWidth,halfOW=edgeWidth*.5,edgeY=.004;
 const topByColumn=new Map();
-for(const [wx,wy,wz,type] of blocks){if(type==='torch'||type==='water')continue;const k=colKey(wx,wz);topByColumn.set(k,Math.max(topByColumn.get(k)??-Infinity,wy))}
+for(const [wx,wy,wz,type] of blocks){if(NON_SOLID_BLOCKS.has(type))continue;const k=colKey(wx,wz);topByColumn.set(k,Math.max(topByColumn.get(k)??-Infinity,wy))}
 function addTopEdgeSpanX(x,z0p,z1p,y,sl){
  edgePositions.push(x-halfOW,y,z0p,x-halfOW,y,z1p,x+halfOW,y,z1p,x+halfOW,y,z0p);
  edgeSkyValues.push(sl,sl,sl,sl);
@@ -1757,7 +1846,7 @@ function actualColumnTop(wx,wz){
 }
 if(edgeWidth>0){
  for(const [wx,wy,wz,type] of blocks){
-  if(type==='torch'||type==='water')continue;
+  if(NON_SOLID_BLOCKS.has(type))continue;
   if(topByColumn.get(colKey(wx,wz))!==wy)continue;
   const slByte=packSLByte(getAirSkyLight(wx,wy+1,wz));
   const lx=wx-x0,lz=wz-z0;
@@ -5151,8 +5240,11 @@ function updateDebugInfo(now,force=false){
  const bx=Math.floor(player.x),by=Math.floor(player.y),bz=Math.floor(player.z);
  const cx=Math.floor(bx/CH),cz=Math.floor(bz/CH);
  const lx=((bx%CH)+CH)%CH,lz=((bz%CH)+CH)%CH;
- const surfH=height(bx,bz);
+ const hInfo=hydrologyAt(bx,bz);
+ const surfH=hInfo.h;
  const bio=biome(bx,bz,surfH);
+ const bioLbl=BIOME_LABEL[bio]||bio;
+ const bioRar=BIOME_RARITY[bio]||'';
  const f=facingCardinal(cameraYaw);
  const pitchDeg=Math.round(cameraPitch*180/Math.PI);
  const ti=getTickInfo();
@@ -5179,9 +5271,9 @@ function updateDebugInfo(now,force=false){
   [`Block: ${bx} ${by} ${bz}  |  Chunk: ${cx}, ${cz} [${lx}, ${lz}]`, ''],
   [`Facing: ${f.dir} (${f.deg.toFixed(1)}°) · Pitch: ${pitchDeg}° · FOV: ${Math.round(settings.cameraFov)}°`, ''],
   [`State: ${stateTags.join(' ')} · Spd: ${playerMoveSpeed.toFixed(2)} · Vy: ${vy.toFixed(2)}`, ''],
-  [`Biome: ${bio} · Surface Y: ${surfH} · SkyLight: ${(smoothPlayerSky*100).toFixed(0)}%`, ''],
+  [`Biome: ${bioLbl}${bioRar?` (${bioRar})`:''} · T:${(hInfo.temp??0.5).toFixed(2)} M:${(hInfo.moisture??0.5).toFixed(2)}${hInfo.isRiver?' · River':''} · Y:${surfH}`, ''],
   [`Time: ${formatWorldTimeLabel(worldTimeOfDay)} · Cycle: ${settings.dayNightCycle!==false?'ON':'OFF'}${settings.realWorldTime?' (Real)':''}`, ''],
-  [`Seed: ${WORLD_SEED} · Edits: ${edits.size.toLocaleString()} · Slot: ${selectedHotbarSlot+1}/9`, '']
+  [`Seed: ${settings.terrainSeed??WORLD_SEED} · Mode: ${settings.terrainMode||'normal'} · Edits: ${edits.size.toLocaleString()} · Slot: ${selectedHotbarSlot+1}/9`, '']
  ];
  const tris=info.render.triangles||0;
  const linesR=[
@@ -7739,11 +7831,15 @@ function scheduleTerrainRebuild(repositionPlayer=false,delayMs=140){
 }
 const terrainProfileGraphEl=document.getElementById('terrainProfileGraph');
 const terrainNoiseGraphEl=document.getElementById('terrainNoiseGraph');
+const terrainBiomeMapEl=document.getElementById('terrainBiomeMap');
+const terrainBiomeStatsEl=document.getElementById('terrainBiomeStats');
 const terrainGraphStatsEl=document.getElementById('terrainGraphStats');
-const terrainGraphs=(terrainProfileGraphEl||terrainNoiseGraphEl)
+const terrainGraphs=(terrainProfileGraphEl||terrainNoiseGraphEl||terrainBiomeMapEl)
  ?createTerrainGraphs({
   profileCanvas:terrainProfileGraphEl,
   noiseCanvas:terrainNoiseGraphEl,
+  biomeMapCanvas:terrainBiomeMapEl,
+  biomeStatsEl:terrainBiomeStatsEl,
   statsEl:terrainGraphStatsEl,
   pointLabelEl:document.getElementById('terrainPointLabel'),
   pointXInput:document.getElementById('terrainPointX'),
@@ -7781,9 +7877,13 @@ const terrainModeSelectEl=document.getElementById('terrainModeSelect');
 if(terrainModeSelectEl){
  terrainModeSelectEl.addEventListener('change',()=>{
   audio.playUiClick();
-  const nextMode=terrainModeSelectEl.value==='classic'?'classic':'perlin';
+  const rawMode=terrainModeSelectEl.value;
+  const nextMode=rawMode==='classic'?'classic':rawMode==='perlin'?'perlin':'normal';
   const changed=nextMode!==settings.terrainMode;
   settings.terrainMode=nextMode;
+  if(nextMode==='normal')settings.terrainHeightmapEnabled=false;
+  else if(nextMode==='perlin')settings.terrainHeightmapEnabled=true;
+  setSwitchState('terrainHeightmapToggle',settings.terrainHeightmapEnabled===true);
   saveSettings();
   if(changed)regenerateTerrainForConfig(true);
   refreshTerrainGraphs();
@@ -7822,8 +7922,10 @@ document.querySelectorAll('.js-terrain-preset').forEach(btn=>{
   if(!preset)return;
   audio.playUiClick();
   settings.terrainMode='perlin';
+  settings.terrainHeightmapEnabled=true;
   settings.terrainProfilePoints=preset.map(([x,y])=>[x,y]);
   if(terrainModeSelectEl)terrainModeSelectEl.value='perlin';
+  setSwitchState('terrainHeightmapToggle',true);
   saveSettings();
   regenerateTerrainForConfig(false);
   refreshTerrainGraphs();
@@ -7841,6 +7943,24 @@ if(terrainProfileResetBtnEl){
 }
 bindSwitch('terrainHeightmapToggle',v=>{
  settings.terrainHeightmapEnabled=Boolean(v);
+ saveSettings();
+ regenerateTerrainForConfig(false);
+ refreshTerrainGraphs();
+});
+bindSwitch('terrainCavesToggle',v=>{
+ settings.terrainCavesEnabled=Boolean(v);
+ saveSettings();
+ regenerateTerrainForConfig(false);
+ refreshTerrainGraphs();
+});
+bindSwitch('terrainErosionToggle',v=>{
+ settings.terrainErosionEnabled=Boolean(v);
+ saveSettings();
+ regenerateTerrainForConfig(false);
+ refreshTerrainGraphs();
+});
+bindSwitch('terrainRiversToggle',v=>{
+ settings.terrainRiversEnabled=Boolean(v);
  saveSettings();
  regenerateTerrainForConfig(false);
  refreshTerrainGraphs();
@@ -8064,9 +8184,12 @@ function syncAllSettingsToUi(){
   if(el)el.value=String(settings[k]);
   if(o)o.value=k==='miningRange'?(Math.round(settings[k])+(Math.round(settings[k])===1?' block':' blocks')):formatSettingValue(k,Number(settings[k]),suf);
  }
- if(terrainModeSelectEl)terrainModeSelectEl.value=settings.terrainMode==='classic'?'classic':'perlin';
+ if(terrainModeSelectEl)terrainModeSelectEl.value=settings.terrainMode==='classic'?'classic':settings.terrainMode==='perlin'?'perlin':'normal';
  if(terrainCliffStyleSelectEl)terrainCliffStyleSelectEl.value=settings.terrainCliffStyle==='stone'?'stone':'dirt';
- setSwitchState('terrainHeightmapToggle',settings.terrainHeightmapEnabled!==false);
+ setSwitchState('terrainHeightmapToggle',settings.terrainMode==='normal'?settings.terrainHeightmapEnabled===true:settings.terrainHeightmapEnabled!==false);
+ setSwitchState('terrainCavesToggle',settings.terrainCavesEnabled!==false);
+ setSwitchState('terrainErosionToggle',settings.terrainErosionEnabled!==false);
+ setSwitchState('terrainRiversToggle',settings.terrainRiversEnabled!==false);
  setSwitchState('terrainPerlinToggle',settings.terrainPerlinEnabled!==false);
  setSwitchState('terrainSandBiomesToggle',settings.terrainSandBiomes!==false);
  setSwitchState('tileGridEnabledToggle',settings.tileGridEnabled!==false);
@@ -8074,7 +8197,7 @@ function syncAllSettingsToUi(){
  miningUniforms.uTileGridOpacity.value=Math.max(0,Math.min(0.4,(Number.isFinite(Number(settings.tileGridOpacity))?Number(settings.tileGridOpacity):14)/100));
  miningUniforms.uSeaLevel.value=settings.terrainMode==='classic'?64:0;
  if(terrainSeedInputEl)terrainSeedInputEl.value=String(settings.terrainSeed??DEFAULT_TERRAIN_CONFIG.seed);
- if(terrainCliffAngleInputEl)terrainCliffAngleInputEl.value=String(Math.round(settings.terrainCliffAngle??72));
+ if(terrainCliffAngleInputEl)terrainCliffAngleInputEl.value=String(Math.round(settings.terrainCliffAngle??88));
  if(terrainMapRotationInputEl)terrainMapRotationInputEl.value=String(Math.round(settings.terrainMapRotation??0));
  if(terrainGraphs&&activeSettingsTab==='developer')terrainGraphs.render();
  if(fogColorModeSelectEl)fogColorModeSelectEl.value=['auto','warm','cool','crisp'].includes(settings.fogColorMode)?settings.fogColorMode:'auto';
