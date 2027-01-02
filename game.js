@@ -54,6 +54,9 @@ function buildTerrainConfigFromSettings(){
   seaLevel:mode==='classic'?64:0,
   heightmapEnabled:settings.terrainHeightmapEnabled!==false,
   perlinEnabled:settings.terrainPerlinEnabled!==false,
+  sandBiomesEnabled:settings.terrainSandBiomes!==false,
+  sandCoverage:Math.max(0,Math.min(0.65,(Number.isFinite(Number(settings.terrainSandCoverage))?Number(settings.terrainSandCoverage):14)/100)),
+  cliffStyle:settings.terrainCliffStyle==='stone'?'stone':'dirt',
   profilePoints:sanitizeProfilePoints(settings.terrainProfilePoints)
  };
 }
@@ -224,7 +227,10 @@ const miningUniforms={
  uCaveOccludeActive:{value:0},
  uTransparencyOpacity:{value:settings.transparencyOpacity/100},
  uTransparencyRadius:{value:settings.transparencyRadius??20},
- uOutlineWidth:{value:settings.outlineWidth??0.08},
+ uOutlineWidth:{value:settings.outlineWidth??0.04},
+ uTileGridEnabled:{value:settings.tileGridEnabled===false?0:1},
+ uTileGridOpacity:{value:Math.max(0,Math.min(0.4,(Number.isFinite(Number(settings.tileGridOpacity))?Number(settings.tileGridOpacity):14)/100))},
+ uSeaLevel:{value:settings.terrainMode==='classic'?64:0},
  uToCam:{value:new THREE.Vector3(0.5,0.7,0.5).normalize()},
  uPlayerCenter:{value:new THREE.Vector3(0,0,0)},
  uFogColor:{value:SKY_BG_COLOR.clone()},
@@ -642,6 +648,30 @@ vec3 computeVoxelLightWithLocal(vec3 baseCol, vec3 n, vec3 worldPos, float skyLi
 }
 const terrainLightingHelpers=buildTerrainLightingHelpers(true);
 const terrainLightingHelpersStd=buildTerrainLightingHelpers(false);
+const tileGridHelpers=`
+uniform float uTileGridEnabled;
+uniform float uTileGridOpacity;
+vec3 applyTileGrid(vec3 col, vec3 wp, vec3 n) {
+ if (uTileGridEnabled < 0.5 || uTileGridOpacity < 0.001) return col;
+ vec2 distXZ = wp.xz - uPlayerCenter.xz;
+ float d2 = dot(distXZ, distXZ);
+ float fade = 1.0 - smoothstep(900.0, 9216.0, d2);
+ if (fade <= 0.002) return col;
+ float lineMask = 0.0;
+ float weight = 1.0;
+ if (abs(n.y) > 0.75) {
+  vec2 g = abs(fract(wp.xz - 0.5) - 0.5) / max(fwidth(wp.xz), vec2(0.0005));
+  lineMask = 1.0 - min(min(g.x, g.y), 1.0);
+ } else {
+  vec2 faceUV = abs(n.x) > 0.5 ? wp.zy : wp.xy;
+  vec2 g = abs(fract(faceUV - 0.5) - 0.5) / max(fwidth(faceUV), vec2(0.0005));
+  lineMask = 1.0 - min(min(g.x, g.y), 1.0);
+  weight = 0.42;
+ }
+ float amt = lineMask * uTileGridOpacity * weight * fade;
+ return mix(col, col * 0.42, clamp(amt, 0.0, 0.65));
+}
+`;
 function makeTerrainCutoutMaterial(isEnhanced){
  const helpers=isEnhanced?terrainLightingHelpers:terrainLightingHelpersStd;
  const m=new THREE.ShaderMaterial({
@@ -654,6 +684,7 @@ function makeTerrainCutoutMaterial(isEnhanced){
   fragmentShader:`
 ${caveCutHelpers}
 ${helpers}
+${tileGridHelpers}
 uniform float uDiscardUnlitVoid;
 void main() {
  if (isOutsideCaveSlice(vWorldPos, vNormalDir) || isCameraSideOccluded(vWorldPos, vNormalDir, false)) {
@@ -672,12 +703,14 @@ void main() {
   return;
  }
  vec3 lit = computeVoxelLightWithLocal(vColor, n, vWorldPos, effectiveSky, localAmt);
+ lit = applyTileGrid(lit, vWorldPos, n);
  lit = applyWorldFog(lit, vWorldPos);
  gl_FragColor = vec4(lit, 1.0);
  #include <colorspace_fragment>
 }
 `
  });
+ m.extensions={derivatives:true};
  m.uniforms=miningUniforms;
  return m;
 }
@@ -694,14 +727,17 @@ function makeTerrainEarlyZMaterial(isEnhanced){
 uniform vec3 uPlayerCenter;
 uniform vec3 uToCam;
 ${helpers}
+${tileGridHelpers}
 void main() {
  vec3 lit = computeVoxelLightWithLocal(vColor, vNormalDir, vWorldPos, vSkyLight, computePlayerLightFactor(vWorldPos, vNormalDir));
+ lit = applyTileGrid(lit, vWorldPos, vNormalDir);
  lit = applyWorldFog(lit, vWorldPos);
  gl_FragColor = vec4(lit, 1.0);
  #include <colorspace_fragment>
 }
 `
  });
+ m.extensions={derivatives:true};
  m.uniforms=miningUniforms;
  return m;
 }
@@ -3132,7 +3168,7 @@ function createWaterTexture(){
  c.width=size;c.height=size;
  const ctx=c.getContext('2d');
  // Clean smooth calm teal-blue water matching Reference Image 3 (zero stripes/speckles)
- ctx.fillStyle='#5cb6c5';
+ ctx.fillStyle='#56b5c4';
  ctx.fillRect(0,0,size,size);
  const tex=new THREE.CanvasTexture(c);
  tex.wrapS=THREE.RepeatWrapping;
@@ -3162,7 +3198,8 @@ const waterUniforms={
  uFogEnabled:miningUniforms.uFogEnabled,
  uFogDensity:miningUniforms.uFogDensity,
  uFogHeightFalloff:miningUniforms.uFogHeightFalloff,
- uSimpleFog:miningUniforms.uSimpleFog
+ uSimpleFog:miningUniforms.uSimpleFog,
+ uSeaLevel:miningUniforms.uSeaLevel
 };
 const waterMat=new THREE.ShaderMaterial({
  transparent:true,
@@ -3208,6 +3245,7 @@ const waterMat=new THREE.ShaderMaterial({
   uniform float uFogDensity;
   uniform float uFogHeightFalloff;
   uniform float uSimpleFog;
+  uniform float uSeaLevel;
   varying vec2 vUv;
   varying vec2 vFlow;
   varying vec3 vNormal;
@@ -3236,14 +3274,14 @@ const waterMat=new THREE.ShaderMaterial({
      float mid=f*(1.0-f)*4.0;
      float hScale=1.0;
      if(uFogHeightFalloff>0.001){
-      float dh=max(0.0,vWorldPos.y-62.0);
+      float dh=max(0.0,vWorldPos.y-(uSeaLevel-2.0));
       hScale=mix(1.0,exp(-dh*0.032),uFogHeightFalloff);
      }
      vec3 fogCol=uSimpleFog>0.5?uFogColor:mix(uFogColor,uFogHorizonColor,0.25+mid*0.45);
      col=mix(col,fogCol,clamp(f*(0.76+0.24*f)*uFogDensity*hScale,0.0,1.0));
     }
    }
-   float alpha=uUnderwaterCam>0.5?0.42:0.54;
+   float alpha=uUnderwaterCam>0.5?0.42:0.56;
    gl_FragColor=vec4(col,clamp(alpha,0.36,0.70));
    #include <colorspace_fragment>
   }
@@ -7669,6 +7707,7 @@ if(shadowColorTintSelectEl){
 let terrainRebuildTimer=null;
 function regenerateTerrainForConfig(repositionPlayer=false){
  const nextCfg=setTerrainConfig(buildTerrainConfigFromSettings());
+ miningUniforms.uSeaLevel.value=nextCfg.seaLevel??0;
  broadcastTerrainConfigToWorkers(nextCfg);
  terrainJobSeq++;outlineRebuildActiveSeq=terrainJobSeq;
  outlineRebuildQueue.length=0;outlineRebuildPending=false;
@@ -7811,6 +7850,31 @@ bindSwitch('terrainPerlinToggle',v=>{
  saveSettings();
  regenerateTerrainForConfig(false);
  refreshTerrainGraphs();
+});
+const terrainCliffStyleSelectEl=document.getElementById('terrainCliffStyleSelect');
+if(terrainCliffStyleSelectEl){
+ terrainCliffStyleSelectEl.addEventListener('change',()=>{
+  audio.playUiClick();
+  settings.terrainCliffStyle=terrainCliffStyleSelectEl.value==='stone'?'stone':'dirt';
+  saveSettings();
+  regenerateTerrainForConfig(false);
+  refreshTerrainGraphs();
+ });
+}
+bindSwitch('terrainSandBiomesToggle',v=>{
+ settings.terrainSandBiomes=Boolean(v);
+ saveSettings();
+ regenerateTerrainForConfig(false);
+ refreshTerrainGraphs();
+});
+bindRange('terrainSandCoverage','terrainSandCoverage','terrainSandCoverageVal','%',()=>onTerrainParamInput(false));
+bindSwitch('tileGridEnabledToggle',v=>{
+ settings.tileGridEnabled=Boolean(v);
+ miningUniforms.uTileGridEnabled.value=settings.tileGridEnabled?1:0;
+ saveSettings();
+});
+bindRange('tileGridOpacity','tileGridOpacity','tileGridOpacityVal','%',v=>{
+ miningUniforms.uTileGridOpacity.value=Math.max(0,Math.min(0.4,v/100));
 });
 bindRange('terrainOctaves','terrainOctaves','terrainOctavesVal','',()=>onTerrainParamInput(false));
 bindRange('terrainFrequency','terrainFrequency','terrainFrequencyVal','',()=>onTerrainParamInput(false));
@@ -7977,6 +8041,8 @@ function syncAllSettingsToUi(){
   ['terrainWarpStrength','terrainWarpStrength','terrainWarpStrengthVal',''],
   ['terrainMinHeight','terrainMinHeight','terrainMinHeightVal',''],
   ['terrainMaxHeight','terrainMaxHeight','terrainMaxHeightVal',''],
+  ['terrainSandCoverage','terrainSandCoverage','terrainSandCoverageVal','%'],
+  ['tileGridOpacity','tileGridOpacity','tileGridOpacityVal','%'],
   ['fogStartPercent','fogStartPercent','fogStartPercentVal','%'],
   ['fogDensity','fogDensity','fogDensityVal','%'],
   ['fogHeightFalloff','fogHeightFalloff','fogHeightFalloffVal','%'],
@@ -7999,10 +8065,16 @@ function syncAllSettingsToUi(){
   if(o)o.value=k==='miningRange'?(Math.round(settings[k])+(Math.round(settings[k])===1?' block':' blocks')):formatSettingValue(k,Number(settings[k]),suf);
  }
  if(terrainModeSelectEl)terrainModeSelectEl.value=settings.terrainMode==='classic'?'classic':'perlin';
+ if(terrainCliffStyleSelectEl)terrainCliffStyleSelectEl.value=settings.terrainCliffStyle==='stone'?'stone':'dirt';
  setSwitchState('terrainHeightmapToggle',settings.terrainHeightmapEnabled!==false);
  setSwitchState('terrainPerlinToggle',settings.terrainPerlinEnabled!==false);
+ setSwitchState('terrainSandBiomesToggle',settings.terrainSandBiomes!==false);
+ setSwitchState('tileGridEnabledToggle',settings.tileGridEnabled!==false);
+ miningUniforms.uTileGridEnabled.value=settings.tileGridEnabled===false?0:1;
+ miningUniforms.uTileGridOpacity.value=Math.max(0,Math.min(0.4,(Number.isFinite(Number(settings.tileGridOpacity))?Number(settings.tileGridOpacity):14)/100));
+ miningUniforms.uSeaLevel.value=settings.terrainMode==='classic'?64:0;
  if(terrainSeedInputEl)terrainSeedInputEl.value=String(settings.terrainSeed??DEFAULT_TERRAIN_CONFIG.seed);
- if(terrainCliffAngleInputEl)terrainCliffAngleInputEl.value=String(Math.round(settings.terrainCliffAngle??88));
+ if(terrainCliffAngleInputEl)terrainCliffAngleInputEl.value=String(Math.round(settings.terrainCliffAngle??72));
  if(terrainMapRotationInputEl)terrainMapRotationInputEl.value=String(Math.round(settings.terrainMapRotation??0));
  if(terrainGraphs&&activeSettingsTab==='developer')terrainGraphs.render();
  if(fogColorModeSelectEl)fogColorModeSelectEl.value=['auto','warm','cool','crisp'].includes(settings.fogColorMode)?settings.fogColorMode:'auto';
@@ -8158,9 +8230,12 @@ const performResetAllSettings=()=>{
  cachedCanvasRect=null;cachedOccludeKey='';cachedTransMeshKey='';
  lastStatsUpdate=0;lastStatsText='';lastHudShown=null;
  if(terrainRebuildTimer){clearTimeout(terrainRebuildTimer);terrainRebuildTimer=null;}
- setTerrainConfig(buildTerrainConfigFromSettings());
+ const nextTerrainCfg=setTerrainConfig(buildTerrainConfigFromSettings());
+ miningUniforms.uSeaLevel.value=nextTerrainCfg.seaLevel??0;
+ broadcastTerrainConfigToWorkers(nextTerrainCfg);
  const terrainChanged=getTerrainConfigVersion()!==prevTerrainVer;
  syncAllSettingsToUi();
+ if(terrainGraphs)terrainGraphs.render();
  applyFov();
  updateFogRange();
  if(terrainChanged){

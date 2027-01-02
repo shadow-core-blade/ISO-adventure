@@ -51,18 +51,23 @@ export const DEFAULT_SETTINGS = {
   terrainSeed: 191943758,
   terrainHeightmapEnabled: true,
   terrainPerlinEnabled: true,
-  terrainOctaves: 3,
-  terrainFrequency: 0.026,
+  terrainOctaves: 2,
+  terrainFrequency: 0.020,
   terrainLacunarity: 2.0,
-  terrainPersistence: 0.42,
-  terrainAmplitude: 3.5,
+  terrainPersistence: 0.34,
+  terrainAmplitude: 1.0,
   terrainScale: 1.0,
-  terrainCliffAngle: 88,
+  terrainCliffAngle: 72,
   terrainMapRotation: 0,
   terrainCliffSharpness: 0.0,
   terrainWarpStrength: 10,
   terrainMinHeight: -16,
   terrainMaxHeight: 32,
+  terrainSandBiomes: true,
+  terrainSandCoverage: 14,
+  terrainCliffStyle: 'dirt',
+  tileGridEnabled: true,
+  tileGridOpacity: 14,
   terrainProfilePoints: DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]),
   simulationDistance: 16,
   vsync: false,
@@ -70,7 +75,7 @@ export const DEFAULT_SETTINGS = {
   resolution: 100,
   streamStep: 12,
   reusableChunkMeshes: 8,
-  outlineWidth: 0.055,
+  outlineWidth: 0.04,
   selectionWidth: 0.025,
   selectionMode: 'outline',
   highlightOpacity: 0.35,
@@ -172,7 +177,7 @@ export const DEFAULT_SETTINGS = {
   hungerEnabled: true,
   hotbarSlot: 0,
   inventorySlots: null,
-  settingsVersion: 39,
+  settingsVersion: 41,
   optPreset: 'balanced',
   renderBackend: 'auto',
   maxPixelRatio: 2,
@@ -845,22 +850,58 @@ export function loadSettings() {
       settings.settingsVersion = 39;
       saveSettings();
     }
+    if (!parsed.settingsVersion || parsed.settingsVersion < 40) {
+      settings.terrainOctaves = 2;
+      settings.terrainFrequency = 0.022;
+      settings.terrainPersistence = 0.36;
+      settings.terrainAmplitude = 1.5;
+      settings.terrainCliffAngle = 76;
+      settings.terrainWarpStrength = 10;
+      settings.terrainSandBiomes = true;
+      settings.terrainSandCoverage = 28;
+      settings.terrainCliffStyle = 'dirt';
+      settings.tileGridEnabled = true;
+      settings.tileGridOpacity = 14;
+      settings.outlineWidth = 0.04;
+      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
+      settings.settingsVersion = 40;
+      saveSettings();
+    }
+    if (!parsed.settingsVersion || parsed.settingsVersion < 41) {
+      settings.terrainOctaves = 2;
+      settings.terrainFrequency = 0.020;
+      settings.terrainPersistence = 0.34;
+      settings.terrainAmplitude = 1.0;
+      settings.terrainCliffAngle = 72;
+      settings.terrainWarpStrength = 10;
+      settings.terrainSandBiomes = true;
+      settings.terrainSandCoverage = 14;
+      settings.terrainCliffStyle = 'dirt';
+      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
+      settings.settingsVersion = 41;
+      saveSettings();
+    }
     settings.terrainMode = settings.terrainMode === 'classic' ? 'classic' : 'perlin';
     settings.terrainSeed = Number.isFinite(Number(settings.terrainSeed)) ? (Math.round(Number(settings.terrainSeed)) | 0) : 191943758;
     settings.terrainHeightmapEnabled = settings.terrainHeightmapEnabled !== false;
     settings.terrainPerlinEnabled = settings.terrainPerlinEnabled !== false;
-    settings.terrainOctaves = Math.max(1, Math.min(6, Math.round(Number(settings.terrainOctaves) || 3)));
-    settings.terrainFrequency = Math.max(0.005, Math.min(0.06, Math.round((Number(settings.terrainFrequency) || 0.026) * 1000) / 1000));
+    settings.terrainOctaves = Math.max(1, Math.min(6, Math.round(Number(settings.terrainOctaves) || 2)));
+    settings.terrainFrequency = Math.max(0.005, Math.min(0.06, Math.round((Number(settings.terrainFrequency) || 0.020) * 1000) / 1000));
     settings.terrainLacunarity = Math.max(1.2, Math.min(3.5, Math.round((Number(settings.terrainLacunarity) || 2.0) * 100) / 100));
-    settings.terrainPersistence = Math.max(0.2, Math.min(0.85, Math.round((Number(settings.terrainPersistence) || 0.42) * 100) / 100));
-    settings.terrainAmplitude = Math.max(0, Math.min(16, Math.round((Number.isFinite(Number(settings.terrainAmplitude)) ? Number(settings.terrainAmplitude) : 3.5) * 2) / 2));
+    settings.terrainPersistence = Math.max(0.2, Math.min(0.85, Math.round((Number(settings.terrainPersistence) || 0.34) * 100) / 100));
+    settings.terrainAmplitude = Math.max(0, Math.min(16, Math.round((Number.isFinite(Number(settings.terrainAmplitude)) ? Number(settings.terrainAmplitude) : 1.0) * 2) / 2));
     settings.terrainScale = Math.max(0.25, Math.min(4.0, Math.round((Number(settings.terrainScale) || 1.0) * 100) / 100));
-    settings.terrainCliffAngle = Math.max(1, Math.min(90, Math.round(Number.isFinite(Number(settings.terrainCliffAngle)) ? Number(settings.terrainCliffAngle) : 88)));
+    settings.terrainCliffAngle = Math.max(1, Math.min(90, Math.round(Number.isFinite(Number(settings.terrainCliffAngle)) ? Number(settings.terrainCliffAngle) : 72)));
     settings.terrainMapRotation = ((Math.round(Number.isFinite(Number(settings.terrainMapRotation)) ? Number(settings.terrainMapRotation) : 0) % 360) + 360) % 360;
     settings.terrainCliffSharpness = Math.max(0, Math.min(0.45, Math.round((Number.isFinite(Number(settings.terrainCliffSharpness)) ? Number(settings.terrainCliffSharpness) : 0) * 100) / 100));
     settings.terrainWarpStrength = Math.max(0, Math.min(48, Math.round(Number.isFinite(Number(settings.terrainWarpStrength)) ? Number(settings.terrainWarpStrength) : 10)));
     settings.terrainMinHeight = Math.max(-64, Math.min(0, Math.round(Number(settings.terrainMinHeight) ?? -16)));
     settings.terrainMaxHeight = Math.max(Math.max(settings.terrainMinHeight + 8, 6), Math.min(128, Math.round(Number(settings.terrainMaxHeight) ?? 32)));
+    settings.terrainSandBiomes = settings.terrainSandBiomes !== false;
+    settings.terrainSandCoverage = Math.max(0, Math.min(65, Math.round(Number.isFinite(Number(settings.terrainSandCoverage)) ? Number(settings.terrainSandCoverage) : 14)));
+    settings.terrainCliffStyle = settings.terrainCliffStyle === 'stone' ? 'stone' : 'dirt';
+    settings.tileGridEnabled = settings.tileGridEnabled !== false;
+    settings.tileGridOpacity = Math.max(0, Math.min(40, Math.round(Number.isFinite(Number(settings.tileGridOpacity)) ? Number(settings.tileGridOpacity) : 14)));
     settings.terrainProfilePoints = sanitizeProfilePoints(settings.terrainProfilePoints);
     if (settings.shaderQuality !== 'standard' && settings.shaderQuality !== 'high' && settings.shaderQuality !== 'ultra') {
       settings.shaderQuality = 'standard';

@@ -39,11 +39,11 @@ export const CODE_TO_BLOCK = Object.fromEntries(
 
 // sRGB hex colors used for meshing, particles, and item swatches.
 export const BLOCK_HEX_COLORS = {
-  grass: 0x62cf4a,
-  dirt: 0x8b5034,
+  grass: 0x5ec94c,
+  dirt: 0x845137,
   stone: 0x86909a,
-  sand: 0xf4dc8f,
-  water: 0x5aaab8,
+  sand: 0xf2de93,
+  water: 0x56b5c4,
   cobble: 0x666c70,
   wood: 0xb5854b,
   brick: 0xa64d3f,

@@ -28,25 +28,29 @@ export const DEFAULT_TERRAIN_CONFIG = Object.freeze({
   seed: WORLD_SEED,
   heightmapEnabled: true,
   perlinEnabled: true,
-  octaves: 3,
-  frequency: 0.026,
+  octaves: 2,
+  frequency: 0.020,
   lacunarity: 2.0,
-  persistence: 0.42,
-  amplitude: 3.5,
+  persistence: 0.34,
+  amplitude: 1.0,
   scale: 1.0,
-  cliffAngle: 88,
+  cliffAngle: 72,
   mapRotation: 0,
   cliffSharpness: 0.0,
   warpStrength: 10,
   minHeight: -16,
   maxHeight: 32,
   seaLevel: 0,
+  sandBiomesEnabled: true,
+  sandCoverage: 0.14,
+  cliffStyle: 'dirt',
   profilePoints: DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]),
 });
 
 const perlinProfileSampler = createPerlin2D(WORLD_SEED);
 const perlinDetailSampler = createPerlin2D((WORLD_SEED ^ 0x5bd1e995) | 0);
 const perlinCoastSampler = createPerlin2D((WORLD_SEED ^ 0x27d4eb2f) | 0);
+const perlinBiomeSampler = createPerlin2D((WORLD_SEED ^ 0x94d049bb) | 0);
 
 let activeConfig = {
   ...DEFAULT_TERRAIN_CONFIG,
@@ -176,6 +180,9 @@ function sanitizeTerrainConfig(raw = {}) {
   const seaLevel = mode === 'classic'
     ? CLASSIC_SEA_LEVEL
     : (Number.isFinite(Number(raw.seaLevel)) ? Math.max(minHeight + 2, Math.min(maxHeight - 4, Math.round(Number(raw.seaLevel)))) : DEFAULT_TERRAIN_CONFIG.seaLevel);
+  const sandBiomesEnabled = raw.sandBiomesEnabled !== false;
+  const sandCoverage = Math.max(0, Math.min(0.65, Number.isFinite(Number(raw.sandCoverage)) ? Number(raw.sandCoverage) : DEFAULT_TERRAIN_CONFIG.sandCoverage));
+  const cliffStyle = raw.cliffStyle === 'stone' ? 'stone' : 'dirt';
   const profilePoints = sanitizeProfilePoints(raw.profilePoints);
   return {
     mode,
@@ -195,6 +202,9 @@ function sanitizeTerrainConfig(raw = {}) {
     minHeight,
     maxHeight,
     seaLevel,
+    sandBiomesEnabled,
+    sandCoverage,
+    cliffStyle,
     profilePoints,
   };
 }
@@ -234,6 +244,9 @@ export function setTerrainConfig(nextPartial, forcedVersion) {
     merged.minHeight !== activeConfig.minHeight ||
     merged.maxHeight !== activeConfig.maxHeight ||
     merged.seaLevel !== activeConfig.seaLevel ||
+    merged.sandBiomesEnabled !== activeConfig.sandBiomesEnabled ||
+    merged.sandCoverage !== activeConfig.sandCoverage ||
+    merged.cliffStyle !== activeConfig.cliffStyle ||
     !profilePointsEqual(merged.profilePoints, activeConfig.profilePoints);
   activeConfig = merged;
   const rotRad = (merged.mapRotation * Math.PI) / 180;
@@ -242,6 +255,7 @@ export function setTerrainConfig(nextPartial, forcedVersion) {
   perlinProfileSampler.setSeed(merged.seed);
   perlinDetailSampler.setSeed((merged.seed ^ 0x5bd1e995) | 0);
   perlinCoastSampler.setSeed((merged.seed ^ 0x27d4eb2f) | 0);
+  perlinBiomeSampler.setSeed((merged.seed ^ 0x94d049bb) | 0);
   const hasForcedVersion = typeof forcedVersion === 'number' && Number.isInteger(forcedVersion) && forcedVersion >= 1;
   if (hasForcedVersion) {
     if (changed || terrainConfigVersion !== forcedVersion) {
@@ -292,12 +306,22 @@ export function fbmSample01(x, z, octaves = activeConfig.octaves) {
 function sampleProfileNoise01(sx, sz, cfg) {
   const warpAmt = cfg.warpStrength;
   const warpX = warpAmt > 0
-    ? (perlinCoastSampler.noise01(sx * 0.014 + 14.3, sz * 0.014 - 22.7) - 0.5) * warpAmt
+    ? (perlinCoastSampler.noise01(sx * 0.009 + 14.3, sz * 0.009 - 22.7) - 0.5) * warpAmt
     : 0;
   const warpZ = warpAmt > 0
-    ? (perlinCoastSampler.noise01(sx * 0.014 - 31.1, sz * 0.014 + 9.5) - 0.5) * warpAmt
+    ? (perlinCoastSampler.noise01(sx * 0.009 - 31.1, sz * 0.009 + 9.5) - 0.5) * warpAmt
     : 0;
-  return perlinProfileSampler.fbm01(sx + warpX, sz + warpZ, 3, 0.018, 2.05, 0.42);
+  return perlinProfileSampler.fbm01(sx + warpX, sz + warpZ, 2, 0.0105, 2.0, 0.30);
+}
+
+/**
+ * Broad low-frequency biome noise [0, 1] creating rare, cohesive desert/sand biomes
+ * completely separate from water shorelines so normal grass banks never leak sand.
+ */
+function sampleSandBiome01(sx, sz) {
+  const warpX = (perlinCoastSampler.noise01(sx * 0.006 - 19.2, sz * 0.006 + 7.4) - 0.5) * 28;
+  const warpZ = (perlinCoastSampler.noise01(sx * 0.006 + 27.8, sz * 0.006 - 13.6) - 0.5) * 28;
+  return perlinBiomeSampler.fbm01(sx + warpX, sz + warpZ, 2, 0.0045, 2.0, 0.30);
 }
 
 /**
@@ -715,22 +739,22 @@ function computePerlinHydrology(x, z) {
   const sx = activeRotCos * bx - activeRotSin * bz;
   const sz = activeRotSin * bx + activeRotCos * bz;
 
-  // 1. Macro fractal Perlin noise -> stepped DefaultHeight(x, z) plateaus & crisp cliff walls
-  let defaultH = seaLevel + 5;
+  // 1. Macro smooth Perlin noise -> stepped DefaultHeight(x, z) plateaus & crisp solid cliff walls
+  let defaultH = seaLevel + 1;
   let steepSlopeMask = 0;
   if (hmOn) {
     const profileNoise = sampleProfileNoise01(sx, sz, cfg);
     defaultH = seaLevel + evaluateHeightProfile(profileNoise, cfg.profilePoints, cfg.cliffAngle);
 
-    // Keep steep cliff walls between plateaus crisp and solid instead of noisy 1x1 pillar teeth
+    // Keep cliff walls between plateaus crisp and solid instead of noisy 1x1 pillar teeth
     if (perlinOn && cfg.profilePoints.length >= 2) {
-      const hLo = evaluateHeightProfile(clamp01(profileNoise - 0.012), cfg.profilePoints, cfg.cliffAngle);
-      const hHi = evaluateHeightProfile(clamp01(profileNoise + 0.012), cfg.profilePoints, cfg.cliffAngle);
-      steepSlopeMask = clamp01((Math.abs(hHi - hLo) - 2.0) / 6.0);
+      const hLo = evaluateHeightProfile(clamp01(profileNoise - 0.018), cfg.profilePoints, cfg.cliffAngle);
+      const hHi = evaluateHeightProfile(clamp01(profileNoise + 0.018), cfg.profilePoints, cfg.cliffAngle);
+      steepSlopeMask = clamp01((Math.abs(hHi - hLo) - 0.8) / 2.6);
     }
   }
 
-  // 2. Multi-Octave FBM Perlin detail noise strictly in [0, 1]
+  // 2. Smooth Multi-Octave FBM Perlin detail noise strictly in [0, 1]
   let perlinOffset = 0;
   if (perlinOn) {
     const detailN = perlinDetailSampler.fbm01(
@@ -742,19 +766,20 @@ function computePerlinHydrology(x, z) {
       cfg.persistence
     );
     if (hmOn) {
-      // Gently steady high-frequency variation right along sheer cliff transitions while preserving organic plateau bumps
-      const cliffDamp = 1 - steepSlopeMask * 0.55;
-      perlinOffset = (detailN - 0.5) * cfg.amplitude * cliffDamp;
+      // Gently steady variation right along cliff rims & underwater shelves for crisp clean voxel terraces
+      const cliffDamp = 1 - steepSlopeMask * 0.85;
+      const waterDamp = defaultH < seaLevel ? 0.52 : 1.0;
+      perlinOffset = (detailN - 0.5) * cfg.amplitude * cliffDamp * waterDamp;
     } else {
-      // Pure Perlin mode (y = perlin(x, z)): smooth rolling grassy hills without -10/+25 plateau cliffs.
-      perlinOffset = (detailN - 0.5) * (cfg.amplitude * 1.85);
+      // Pure Perlin mode (y = perlin(x, z)): smooth rolling terraced meadows without plateau cliffs
+      perlinOffset = (detailN - 0.5) * (cfg.amplitude * 2.2);
     }
   }
 
   // Combine active components: DefaultHeight(x, z) + perlin(x, z)
-  let elevF = (hmOn ? defaultH : seaLevel + 4) + perlinOffset;
+  let elevF = (hmOn ? defaultH : seaLevel + 2) + perlinOffset;
   if (!hmOn && !perlinOn) {
-    elevF = seaLevel + 5;
+    elevF = seaLevel + 1;
   }
 
   // Optional terracing only when user raises Cliff Sharpness > 0
@@ -762,17 +787,17 @@ function computePerlinHydrology(x, z) {
     elevF = softTerrace(elevF, 1.0, cfg.cliffSharpness);
   }
 
-  // Keep only the immediate spawn foothold (radius < 6) dry without flattening surrounding hills & cliffs
+  // Keep only the immediate spawn foothold (radius < 7) dry without flattening surrounding terraces
   const distSpawn = Math.hypot(x, z);
-  if (distSpawn < 6 && elevF < seaLevel + 0.5) {
-    const safeBlend = 1 - smoothstep(2, 6, distSpawn);
-    elevF = Math.max(elevF, elevF * (1 - safeBlend) + (seaLevel + 0.5) * safeBlend);
+  if (distSpawn < 7 && elevF < seaLevel + 1.0) {
+    const safeBlend = 1 - smoothstep(3, 7, distSpawn);
+    elevF = Math.max(elevF, elevF * (1 - safeBlend) + (seaLevel + 1.0) * safeBlend);
   }
 
   // Clamp integer elevation inside configured world bounds
   const h = Math.max(cfg.minHeight, Math.min(cfg.maxHeight, Math.floor(elevF)));
 
-  // 3. Turn air below seaLevel (0) into calm water
+  // 3. Turn air below seaLevel (0) into calm translucent teal water
   let waterTop = NO_WATER_TOP;
   let waterBase = NO_WATER_TOP;
   let waterKind = WATER_KIND.NONE;
@@ -782,11 +807,19 @@ function computePerlinHydrology(x, z) {
     waterKind = WATER_KIND.LAKE;
   }
 
-  // 4. STRICT WATER-ONLY SAND RULE:
-  //    - Sand ONLY renders underwater (where calm water sits above the bed: waterTop !== NO_WATER_TOP && h < waterTop).
-  //    - 100% of dry terrain outside water (shorelines, lowlands at Y = 0, foothills, cliffs, and plateaus) ->
-  //      ALWAYS lush vibrant green grass over warm brown dirt!
-  const isSand = waterTop !== NO_WATER_TOP && h < waterTop;
+  // 4. Strict sand placement rule:
+  //    - Inside water (h < seaLevel): always cream-gold underwater sand bed.
+  //    - Outside water: NEVER on normal grass banks or shorelines (zero shoreBias).
+  //      Dry sand appears ONLY inside rare, broad, cohesive sand biomes away from spawn.
+  let isSand = waterTop !== NO_WATER_TOP && h < waterTop;
+  if (!isSand && cfg.sandBiomesEnabled && cfg.sandCoverage > 0.005 && distSpawn >= 56) {
+    const biomeVal = sampleSandBiome01(sx, sz);
+    const threshold = 0.90 - cfg.sandCoverage * 0.65;
+    const spawnFade = smoothstep(56, 76, distSpawn);
+    if (biomeVal * spawnFade > threshold) {
+      isSand = true;
+    }
+  }
 
   return {
     h,

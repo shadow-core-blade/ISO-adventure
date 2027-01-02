@@ -328,7 +328,7 @@
               </div>
                 <div class="setting-row">
                 <div class="setting-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="4" width="16" height="16"/></svg><span>Outline Thickness</span></div>
-                <div class="setting-control"><input id="outlineWidth" type="range" min="0.01" max="0.3" step="0.01" value="0.08"><output id="outlineWidthVal">0.08</output></div>
+                <div class="setting-control"><input id="outlineWidth" type="range" min="0.01" max="0.3" step="0.01" value="0.04"><output id="outlineWidthVal">0.04</output></div>
               </div>
                 <div class="setting-row">
                 <div class="setting-label"><span>Outline Draw Distance</span></div>
@@ -1536,11 +1536,38 @@
                   <div class="setting-label"><span>Perlin Noise (Variation)</span></div>
                   <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainPerlinToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainPerlinToggleVal" class="mc-switch-state">On</span></label></div>
                 </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Cliff Wall Style</span></div>
+                  <div class="setting-control">
+                    <select id="terrainCliffStyleSelect" class="settings-select" aria-label="Cliff Wall Style">
+                      <option value="dirt">Warm Dirt (Reference)</option>
+                      <option value="stone">Dirt + Stone</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Dry Sand Biomes</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="terrainSandBiomesToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="terrainSandBiomesToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Sand Biome Coverage</span></div>
+                  <div class="setting-control"><input id="terrainSandCoverage" type="range" min="0" max="65" step="1" value="14"><output id="terrainSandCoverageVal">14%</output></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Tile Grid Lines</span></div>
+                  <div class="setting-control"><label class="mc-switch-wrap"><span class="mc-switch"><input id="tileGridEnabledToggle" type="checkbox" checked><span class="mc-switch-track"></span></span><span id="tileGridEnabledToggleVal" class="mc-switch-state">On</span></label></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span>Tile Grid Opacity</span></div>
+                  <div class="setting-control"><input id="tileGridOpacity" type="range" min="0" max="40" step="1" value="14"><output id="tileGridOpacityVal">14%</output></div>
+                </div>
                 <div class="setting-row" style="grid-column:1 / -1;border-right:0;flex-direction:column;align-items:stretch;gap:8px;padding-top:10px;padding-bottom:10px">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
                     <span style="font-size:12px;font-weight:600;opacity:.92">Height Profile Graph (Drag, Double-Click Add, Right-Click Remove)</span>
                     <div style="display:flex;gap:5px;flex-wrap:wrap">
                       <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="reference" style="padding:3px 8px;font-size:11px">Reference</button>
+                      <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="river_desert" style="padding:3px 8px;font-size:11px">Desert River</button>
+                      <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="tall_cliffs" style="padding:3px 8px;font-size:11px">Diagram (-10/+5/+25)</button>
                       <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="flat_meadow" style="padding:3px 8px;font-size:11px">Meadow</button>
                       <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="bold_cliffs" style="padding:3px 8px;font-size:11px">Cliffs</button>
                       <button type="button" class="settings-action-btn js-terrain-preset" data-terrain-preset="shallow_islands" style="padding:3px 8px;font-size:11px">Islands</button>
@@ -1552,7 +1579,7 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px">
                       <span id="terrainPointLabel" style="font-weight:600;opacity:.88;min-width:64px">Point #1</span>
                       <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">X <input id="terrainPointX" type="number" min="0" max="1" step="0.01" value="0.00" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
-                      <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">Y <input id="terrainPointY" type="number" min="-16" max="32" step="0.5" value="-10" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
+                      <label style="display:inline-flex;align-items:center;gap:4px;opacity:.85">Y <input id="terrainPointY" type="number" min="-16" max="32" step="0.5" value="-3" style="width:58px;padding:2px 5px;border-radius:4px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:inherit;font-size:11px"></label>
                     </div>
                     <div style="display:flex;gap:5px">
                       <button id="terrainAddPointBtn" type="button" class="settings-action-btn" style="padding:3px 8px;font-size:11px">+ Add Point</button>
@@ -1561,16 +1588,16 @@
                   </div>
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;flex-wrap:wrap">
                     <span style="font-size:12px;font-weight:600;opacity:.92">FBM Perlin Noise (min..max) &amp; Cross-Section</span>
-                    <span id="terrainGraphStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Range -12..+27</span>
+                    <span id="terrainGraphStats" style="font-size:11px;opacity:.75;font-variant-numeric:tabular-nums">Range -3..+5</span>
                   </div>
                   <canvas id="terrainNoiseGraph" width="340" height="210" style="width:100%;height:210px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0d1318;display:block"></canvas>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Height Profile Angle</span></div>
                   <div class="setting-control" style="gap:6px">
-                    <input id="terrainCliffAngle" type="range" min="1" max="90" step="1" value="88" aria-label="Height Profile Angle Slider">
+                    <input id="terrainCliffAngle" type="range" min="1" max="90" step="1" value="72" aria-label="Height Profile Angle Slider">
                     <div style="display:inline-flex;align-items:center;gap:2px;background:#1f2025;border:1px solid #42444f;border-radius:5px;padding:0 6px;height:26px">
-                      <input id="terrainCliffAngleInput" type="number" min="1" max="90" step="1" value="88" aria-label="Height Profile Angle Degrees" style="width:42px;background:transparent;border:0;color:#f4f5f8;font-family:var(--st-font-mono);font-size:12px;font-weight:700;text-align:right;outline:none">
+                      <input id="terrainCliffAngleInput" type="number" min="1" max="90" step="1" value="72" aria-label="Height Profile Angle Degrees" style="width:42px;background:transparent;border:0;color:#f4f5f8;font-family:var(--st-font-mono);font-size:12px;font-weight:700;text-align:right;outline:none">
                       <span style="font-family:var(--st-font-mono);font-size:12px;font-weight:700;opacity:.78">°</span>
                     </div>
                   </div>
@@ -1587,11 +1614,11 @@
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Octaves</span></div>
-                  <div class="setting-control"><input id="terrainOctaves" type="range" min="1" max="6" step="1" value="3"><output id="terrainOctavesVal">3</output></div>
+                  <div class="setting-control"><input id="terrainOctaves" type="range" min="1" max="6" step="1" value="2"><output id="terrainOctavesVal">2</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Noise Frequency</span></div>
-                  <div class="setting-control"><input id="terrainFrequency" type="range" min="0.005" max="0.06" step="0.001" value="0.026"><output id="terrainFrequencyVal">0.026</output></div>
+                  <div class="setting-control"><input id="terrainFrequency" type="range" min="0.005" max="0.06" step="0.001" value="0.020"><output id="terrainFrequencyVal">0.020</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Lacunarity</span></div>
@@ -1599,11 +1626,11 @@
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>FBM Persistence</span></div>
-                  <div class="setting-control"><input id="terrainPersistence" type="range" min="0.2" max="0.85" step="0.05" value="0.42"><output id="terrainPersistenceVal">0.42</output></div>
+                  <div class="setting-control"><input id="terrainPersistence" type="range" min="0.2" max="0.85" step="0.05" value="0.34"><output id="terrainPersistenceVal">0.34</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Detail Amplitude</span></div>
-                  <div class="setting-control"><input id="terrainAmplitude" type="range" min="0" max="16" step="0.5" value="3.5"><output id="terrainAmplitudeVal">3.5</output></div>
+                  <div class="setting-control"><input id="terrainAmplitude" type="range" min="0" max="16" step="0.5" value="1.0"><output id="terrainAmplitudeVal">1.0</output></div>
                 </div>
                 <div class="setting-row">
                   <div class="setting-label"><span>Terrain Scale</span></div>
@@ -1626,7 +1653,7 @@
                   <div class="setting-control"><input id="terrainMaxHeight" type="range" min="6" max="128" step="2" value="32"><output id="terrainMaxHeightVal">32</output></div>
                 </div>
               </div>
-              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Combines y = DefaultHeight(x, z) + perlin(x, z) with water below Y = 0 and sand underwater only. Toggle Height Map or Perlin Noise independently, click/drag profile points, and set any cliff angle (default 88°) or heightmap rotation.</p>
+              <p class="settings-note" style="margin:8px 14px 12px;font-size:12px;opacity:.72">Vast emerald meadows with rare turquoise water basins, normal terraced dirt cliffs (-3, -1, +1, +3, +5), and crisp 1×1 tile grid lines. Sand stays strictly underwater in grass biomes, and appears on dry land only inside rare cohesive sand biomes.</p>
             </div>
             <div class="settings-card">
               <div class="settings-card-head">
@@ -1711,11 +1738,12 @@
                   <span data-i18n="grpReset">Reset Settings</span>
                 </span>
               </div>
-              <div class="settings-card-body settings-card-actions settings-card-actions--center">
+              <div class="settings-card-body settings-card-actions settings-card-actions--center" style="flex-direction:column;gap:8px">
                 <button id="resetSettingsBtn" class="settings-action-btn settings-action-btn--wide js-reset-all-settings" type="button">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-                  <span>Reset All Settings</span>
+                  <span>Reset All Game Settings</span>
                 </button>
+                <p class="settings-note" style="margin:0;font-size:12px;opacity:.72;text-align:center">Restores all terrain, tile grid, visual, audio, HUD, and control preferences to factory defaults.</p>
               </div>
             </div>
           </div>

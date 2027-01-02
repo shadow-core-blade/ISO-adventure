@@ -12,24 +12,39 @@ for (let i = 0; i < 16; i++) {
 }
 
 /**
- * Stepped piecewise-linear DefaultHeight(x, z) profile curve anchored at sea level 0
- * matching the 4th reference image (y = DefaultHeight(x, z) + perlin(x, z), water below 0):
- *   - Calm water basin shelf (-4) below sea level 0
- *   - Broad rolling meadow plain (+2) above sea level 0
- *   - Bold upper green cliff plateau (+6)
+ * Balanced piecewise-linear DefaultHeight(x, z) profile curve anchored at sea level 0:
+ *   - Rare calm stepped water basins (-3 deep center, -1 shallow underwater sand shelf)
+ *   - Vast flat emerald meadows (+1) dominating the playable world
+ *   - Normal occasional 2-block (+3) and rare 4-block (+5) warm-brown dirt cliff terraces
  * Each entry is [normalizedNoiseValue01, baseElevationY].
  */
 export const DEFAULT_HEIGHT_PROFILE = [
-  [0.00, -10],
-  [0.25, -10],
-  [0.33, 5],
-  [0.57, 5],
-  [0.62, 25],
-  [1.00, 25],
+  [0.00, -3],
+  [0.08, -3],
+  [0.12, -1],
+  [0.15, -1],
+  [0.21, 1],
+  [0.69, 1],
+  [0.75, 3],
+  [0.84, 3],
+  [0.90, 5],
+  [1.00, 5],
 ];
 
 export const PROFILE_PRESETS = Object.freeze({
   reference: [
+    [0.00, -3],
+    [0.08, -3],
+    [0.12, -1],
+    [0.15, -1],
+    [0.21, 1],
+    [0.69, 1],
+    [0.75, 3],
+    [0.84, 3],
+    [0.90, 5],
+    [1.00, 5],
+  ],
+  tall_cliffs: [
     [0.00, -10],
     [0.25, -10],
     [0.33, 5],
@@ -37,32 +52,45 @@ export const PROFILE_PRESETS = Object.freeze({
     [0.62, 25],
     [1.00, 25],
   ],
-  flat_meadow: [
-    [0.00, -1],
-    [0.12, -1],
-    [0.18, 0],
-    [0.78, 0],
-    [0.85, 1],
-    [1.00, 1],
-  ],
-  bold_cliffs: [
-    [0.00, -2],
-    [0.14, -2],
-    [0.22, 0],
-    [0.48, 0],
-    [0.54, 4],
-    [0.76, 4],
-    [0.82, 7],
+  river_desert: [
+    [0.00, -4],
+    [0.20, -4],
+    [0.26, -2],
+    [0.34, -2],
+    [0.40, 1],
+    [0.58, 1],
+    [0.64, 4],
+    [0.82, 4],
+    [0.88, 7],
     [1.00, 7],
   ],
-  shallow_islands: [
+  flat_meadow: [
     [0.00, -2],
-    [0.32, -2],
-    [0.40, 0],
-    [0.68, 0],
-    [0.76, 2],
-    [0.92, 2],
-    [1.00, 3],
+    [0.14, -2],
+    [0.20, 1],
+    [0.80, 1],
+    [0.86, 2],
+    [1.00, 2],
+  ],
+  bold_cliffs: [
+    [0.00, -4],
+    [0.16, -4],
+    [0.24, 1],
+    [0.48, 1],
+    [0.54, 5],
+    [0.76, 5],
+    [0.82, 9],
+    [1.00, 9],
+  ],
+  shallow_islands: [
+    [0.00, -3],
+    [0.34, -3],
+    [0.42, -1],
+    [0.48, -1],
+    [0.53, 1],
+    [0.74, 1],
+    [0.80, 4],
+    [1.00, 4],
   ],
 });
 

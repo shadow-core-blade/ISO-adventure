@@ -1,4 +1,4 @@
-import {height,biome,hydrologyAt,isSubmergedSandAt,WATER_KIND,NO_WATER_TOP,setTerrainConfig,getTerrainConfigVersion} from './terrain.js';
+import {height,biome,hydrologyAt,isSubmergedSandAt,WATER_KIND,NO_WATER_TOP,setTerrainConfig,getTerrainConfig,getTerrainConfigVersion} from './terrain.js';
 import {BLOCK_TYPE_CODE,BLOCK_LIN_R,BLOCK_LIN_G,BLOCK_LIN_B} from './items.js';
 import {
  createHeightmapGreedyWorkspace,
@@ -394,12 +394,14 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
  vCount=0;iCount=0;eCount=0;chunkMinY=1e9;chunkMaxY=-1e9;
  dirICount.fill(0);
 
+ const useDirtCliff=getTerrainConfig().cliffStyle!=='stone';
  const emitSideSpan=(dir,x,z,len,shade,lower,top,aoBL,aoBR,aoTL,aoTR)=>{
   const wx=x0+x,wz=z0+z;
   const rawSpan=(top+1)-lower;
   const invSpan=1/(rawSpan>0.001?rawSpan:0.001);
   const dTL=aoTL-aoBL,dTR=aoTR-aoBR;
   const band=(lo,hi,r,g,b)=>{
+   if(hi<=lo)return;
    let t0=(lo-lower)*invSpan;if(t0<0)t0=0;else if(t0>1)t0=1;
    let t1=(hi-lower)*invSpan;if(t1<0)t1=0;else if(t1>1)t1=1;
    const bL=aoBL+dTL*t0,bR=aoBR+dTR*t0,tL=aoBL+dTL*t1,tR=aoBR+dTR*t1;
@@ -422,33 +424,40 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
     if(sandLo<top+1)band(sandLo,top+1,SDR,SDG,SDB);
     return;
    }
-   // Dry elevated sandy plateau & shoreline terraces (Image 2 look):
-   // crisp cream-gold sand cap resting cleanly on warm brown dirt cliff steps!
-   if(simpleCliffs){
-    if(lower<top)band(lower,top,DR,DG,DB);
-    band(Math.max(lower,top),top+1,SDR,SDG,SDB);
+   // Dry elevated sandy plateau & shoreline terraces:
+   // crisp cream-gold sand cap (0.36 thick) resting cleanly on warm brown dirt cliff walls.
+   const sandCapLo=top+0.64;
+   if(simpleCliffs||useDirtCliff){
+    if(lower<sandCapLo)band(lower,sandCapLo,DR,DG,DB);
+    band(Math.max(lower,sandCapLo),top+1,SDR,SDG,SDB);
     return;
    }
    const stoneTop=top-3;
    if(lower<stoneTop)band(lower,stoneTop,SR,SG,SB);
    const dirtStart=lower>stoneTop?lower:stoneTop;
-   if(dirtStart<top)band(dirtStart,top,DR,DG,DB);
-   band(Math.max(lower,top),top+1,SDR,SDG,SDB);
+   if(dirtStart<sandCapLo)band(dirtStart,sandCapLo,DR,DG,DB);
+   band(Math.max(lower,sandCapLo),top+1,SDR,SDG,SDB);
    return;
   }
   if(simpleCliffs){
    band(lower,top+1,DR,DG,DB);
    return;
   }
+  const grassLipLo=top+0.72;
+  if(useDirtCliff){
+   if(lower<grassLipLo)band(lower,grassLipLo,DR,DG,DB);
+   band(Math.max(lower,grassLipLo),top+1,GR,GG,GB);
+   return;
+  }
   const stoneTop=top-3;
   if(lower<stoneTop)band(lower,stoneTop,SR,SG,SB);
   const dirtStart=lower>stoneTop?lower:stoneTop;
-  if(dirtStart<top+0.75)band(dirtStart,top+0.75,DR,DG,DB);
-  band(top+0.75,top+1,GR,GG,GB);
+  if(dirtStart<grassLipLo)band(dirtStart,grassLipLo,DR,DG,DB);
+  band(Math.max(lower,grassLipLo),top+1,GR,GG,GB);
  };
 
- const gR=GR*1.13,gG=GG*1.13,gB=GB*1.13;
- const sR=SDR*1.13,sG=SDG*1.13,sB=SDB*1.13;
+ const gR=GR,gG=GG,gB=GB;
+ const sR=SDR,sG=SDG,sB=SDB;
  const res=meshHeightmapBinaryGreedy4(greedyWS,{
   disableAO,
   halfOW,
@@ -474,7 +483,7 @@ function buildFastProcedural(cx,cz,halfOW,simpleCliffs,disableAO){
    emitQuadPacked(wx,top,wz+depth,wx+width,top,wz+depth,wx+width,top,wz,wx,top,wz,0,1,0,cr,cg,cb,a0,a1,a2,a3,1);
   },
   onCliffSpan:(dir,x,z,len,lo,h,bL,bR,tL,tR)=>{
-   const shade=dir<2?0.83:0.92;
+   const shade=dir<2?0.78:0.90;
    emitSideSpan(dir,x,z,len,shade,lo,h,bL,bR,tL,tR);
   },
   onOutlineSpan:(dir,x,z,len,h)=>{
@@ -549,6 +558,7 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask){
   }
  }
 
+ const dirtDepth=getTerrainConfig().cliffStyle!=='stone'?14:4;
  const typeAt=(x,y,z)=>{
   const vk=voxelKey(x,y,z);
   const ev=editMap.get(vk);
@@ -567,18 +577,18 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask){
      return y>=h-1?4:3;
     }
     if(y===h)return 4;
-    if(y>h-4)return 2;
+    if(y>h-dirtDepth)return 2;
     return 3;
    }
    if(y===h)return 1;
-   if(y>h-4)return 2;
+   if(y>h-dirtDepth)return 2;
    return 3;
   }
   const h=height(x,z);
   if(y>h)return 0;
   if(isSubmergedSandAt(x,y,z))return 4;
   if(y===h)return 1;
-  if(y>h-4)return 2;
+  if(y>h-dirtDepth)return 2;
   return 3;
  };
  const isOpaqueAt=(x,y,z)=>{
@@ -707,7 +717,7 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask){
   for(let fi=0;fi<6;fi++){
    const n=FACE_DIRS[fi],fv=FACE_VERTS[fi];
    const nx=n[0],ny=n[1],nz=n[2];
-   const shade=ny===1?1.13:ny===-1?0.65:nx!==0?0.83:0.92;
+   const shade=ny===1?1.0:ny===-1?0.65:nx!==0?0.78:0.90;
    emitQuadPacked(
     fv[0][0]?bx1:bx0,fv[0][1]?by1:by0,fv[0][2]?bz1:bz0,
     fv[1][0]?bx1:bx0,fv[1][1]?by1:by0,fv[1][2]?bz1:bz0,
@@ -753,7 +763,7 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask){
     x+fvTop[1][0],y+fvTop[1][1],z+fvTop[1][2],
     x+fvTop[2][0],y+fvTop[2][1],z+fvTop[2][2],
     x+fvTop[3][0],y+fvTop[3][1],z+fvTop[3][2],
-    0,1,0,topR*1.13,topG*1.13,topB*1.13,
+    0,1,0,topR,topG,topB,
     aoLevelToFloat(k0),aoLevelToFloat(k1),aoLevelToFloat(k2),aoLevelToFloat(k3),sl
    );
    editedGreedyQuads++;
@@ -770,7 +780,7 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask){
   const topG=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.24:TYPE_G[t];
   const topB=(t===LOG_CODE||t===BIRCH_LOG_CODE)?0.08:TYPE_B[t];
   const wx0=x0+lx,wx1=wx0+w,wz0=z0+lz,wz1=wz0+d,wy=y+1;
-  emitQuadPacked(wx0,wy,wz1,wx1,wy,wz1,wx1,wy,wz0,wx0,wy,wz0,0,1,0,topR*1.13,topG*1.13,topB*1.13,aoF,aoF,aoF,aoF,sl);
+  emitQuadPacked(wx0,wy,wz1,wx1,wy,wz1,wx1,wy,wz0,wx0,wy,wz0,0,1,0,topR,topG,topB,aoF,aoF,aoF,aoF,sl);
  });
 
  // Binary Greedy 4.0: Bottom (-Y) & 4 Vertical faces (+X,-X,+Z,-Z) with full 2D slice merging
@@ -789,7 +799,7 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask){
   const du1x=ua===0?us:0,du1y=ua===1?us:0,du1z=ua===2?us:0;
   const dv0x=va===0?-vs:0,dv0y=va===1?-vs:0,dv0z=va===2?-vs:0;
   const dv1x=va===0?vs:0,dv1y=va===1?vs:0,dv1z=va===2?vs:0;
-  const shade=ny===1?1.13:ny===-1?0.65:nx!==0?0.83:0.92;
+  const shade=ny===1?1.0:ny===-1?0.65:nx!==0?0.78:0.90;
   const verticalOnU=Math.abs(uy)>Math.abs(vy);
 
   for(let i=0;i<blocksLen;i+=4){
@@ -832,7 +842,7 @@ function buildEditedVoxelChunk(cx,cz,halfOW,editPacket,neighborMask){
    const p3x=x+fv[3][0],p3y=y+fv[3][1],p3z=z+fv[3][2];
 
    if(t===1&&ny===0){
-    const topY=Math.max(p0y,p1y,p2y,p3y),cutY=topY-0.25;
+    const topY=Math.max(p0y,p1y,p2y,p3y),cutY=topY-0.28;
     const lowAx=p0x,lowAy=p0y,lowAz=p0z;
     const lowBx=verticalOnU?p3x:p1x,lowBy=verticalOnU?p3y:p1y,lowBz=verticalOnU?p3z:p1z;
     const highAx=verticalOnU?p1x:p3x,highAy=verticalOnU?p1y:p3y,highAz=verticalOnU?p1z:p3z;

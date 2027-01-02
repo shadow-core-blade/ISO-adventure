@@ -79,39 +79,40 @@ test('RMS-normalized Multi-Octave FBM preserves contrast across octaves and adds
   assert.ok(var5 / var1 > 0.75, `expected RMS normalization to preserve contrast (ratio=${(var5 / var1).toFixed(3)})`);
 });
 
-test('DefaultHeight profile defines exact reference plateaus [-10, 5, 25] and transitions [0.25-0.33, 0.57-0.62] with 88 deg default', () => {
-  // Exact piecewise mapping at default 88 deg:
-  assert.equal(evaluateHeightProfile(0.00, DEFAULT_HEIGHT_PROFILE), -10);
-  assert.equal(evaluateHeightProfile(0.25, DEFAULT_HEIGHT_PROFILE), -10);
-  // Smooth transition 0.25..0.33 from -10 to 5
-  const t1 = evaluateHeightProfile(0.29, DEFAULT_HEIGHT_PROFILE);
-  assert.ok(Math.abs(t1 - (-2.5)) < 1e-6, `expected midpoint -2.5 at 0.29, got ${t1}`);
-  assert.equal(evaluateHeightProfile(0.33, DEFAULT_HEIGHT_PROFILE), 5);
-  assert.equal(evaluateHeightProfile(0.57, DEFAULT_HEIGHT_PROFILE), 5);
-  // Smooth transition 0.57..0.62 from 5 to 25
-  const t2 = evaluateHeightProfile(0.595, DEFAULT_HEIGHT_PROFILE);
-  assert.ok(Math.abs(t2 - 15) < 1e-6, `expected midpoint 15 at 0.595, got ${t2}`);
-  assert.equal(evaluateHeightProfile(0.62, DEFAULT_HEIGHT_PROFILE), 25);
-  assert.equal(evaluateHeightProfile(1.00, DEFAULT_HEIGHT_PROFILE), 25);
+test('DefaultHeight profile defines balanced terraces [-3, -1, 1, 3, 5] and preserves tall_cliffs [-10, 5, 25] preset', () => {
+  // Exact piecewise mapping at default 72 deg for balanced rare-water terraces:
+  assert.equal(evaluateHeightProfile(0.00, DEFAULT_HEIGHT_PROFILE, 72), -3);
+  assert.equal(evaluateHeightProfile(0.07, DEFAULT_HEIGHT_PROFILE, 72), -3);
+  assert.equal(evaluateHeightProfile(0.135, DEFAULT_HEIGHT_PROFILE, 72), -1);
+  assert.equal(evaluateHeightProfile(0.45, DEFAULT_HEIGHT_PROFILE, 72), 1);
+  assert.equal(evaluateHeightProfile(0.80, DEFAULT_HEIGHT_PROFILE, 72), 3);
+  assert.equal(evaluateHeightProfile(0.95, DEFAULT_HEIGHT_PROFILE, 72), 5);
+  assert.equal(evaluateHeightProfile(1.00, DEFAULT_HEIGHT_PROFILE, 72), 5);
 
-  // Explicit 90 deg sharpens transitions to vertical steps at segment midpoints (0.29 and 0.595)
-  assert.equal(evaluateHeightProfile(0.27, DEFAULT_HEIGHT_PROFILE, 90), -10);
-  assert.equal(evaluateHeightProfile(0.31, DEFAULT_HEIGHT_PROFILE, 90), 5);
-  assert.equal(evaluateHeightProfile(0.58, DEFAULT_HEIGHT_PROFILE, 90), 5);
-  assert.equal(evaluateHeightProfile(0.61, DEFAULT_HEIGHT_PROFILE, 90), 25);
+  // Classic diagram preset ([-10, 5, 25]) remains available intact:
+  const tallCliffs = PROFILE_PRESETS.tall_cliffs;
+  assert.equal(evaluateHeightProfile(0.00, tallCliffs), -10);
+  assert.equal(evaluateHeightProfile(0.25, tallCliffs), -10);
+  assert.ok(Math.abs(evaluateHeightProfile(0.29, tallCliffs) - (-2.5)) < 1e-6);
+  assert.equal(evaluateHeightProfile(0.33, tallCliffs), 5);
+  assert.equal(evaluateHeightProfile(0.57, tallCliffs), 5);
+  assert.ok(Math.abs(evaluateHeightProfile(0.595, tallCliffs) - 15) < 1e-6);
+  assert.equal(evaluateHeightProfile(0.62, tallCliffs), 25);
+  assert.equal(evaluateHeightProfile(1.00, tallCliffs), 25);
 
   // Lower cliff angles (e.g. 45 deg, 20 deg) produce wider smooth angled slopes without overlapping adjacent steps
-  const mid45 = evaluateHeightProfile(0.29, DEFAULT_HEIGHT_PROFILE, 45);
+  const mid45 = evaluateHeightProfile(0.29, tallCliffs, 45);
   assert.ok(Math.abs(mid45 - (-2.5)) < 1e-6, `expected midpoint at -2.5 for 45 deg slope, got ${mid45}`);
-  assert.ok(evaluateHeightProfile(0.20, DEFAULT_HEIGHT_PROFILE, 45) > -10);
+  assert.ok(evaluateHeightProfile(0.20, tallCliffs, 45) > -10);
   const gentleSlope = [0.05, 0.14, 0.22, 0.29, 0.36, 0.42].map((n) =>
-    evaluateHeightProfile(n, DEFAULT_HEIGHT_PROFILE, 20)
+    evaluateHeightProfile(n, tallCliffs, 20)
   );
   for (let i = 1; i < gentleSlope.length; i++) {
     assert.ok(gentleSlope[i] >= gentleSlope[i - 1], 'angled height profile slope must be monotonic non-decreasing');
   }
   assert.ok(gentleSlope[gentleSlope.length - 1] > gentleSlope[0], 'angled slope must span transition cleanly');
 
+  assert.ok(Array.isArray(PROFILE_PRESETS.river_desert), 'river_desert preset must exist');
   for (const [name, pts] of Object.entries(PROFILE_PRESETS)) {
     const clean = sanitizeProfilePoints(pts);
     assert.ok(clean.length >= 2, `preset ${name} must have >= 2 points`);
@@ -126,14 +127,16 @@ test('DefaultHeight profile defines exact reference plateaus [-10, 5, 25] and tr
   assert.equal(fixed[1][1], 32);
 });
 
-test('Perlin Profile terrain matches Image 4: DefaultHeight + FBM Perlin detail, water below 0, sand ONLY underwater', () => {
+test('Perlin Profile terrain has rare water, vast meadows, normal dirt cliffs, and sand strictly underwater or in rare sand biomes', () => {
   setTerrainConfig(DEFAULT_TERRAIN_CONFIG);
   assert.equal(SEA_LEVEL, 0);
   assert.equal(getSeaLevel(), 0);
-  assert.equal(DEFAULT_TERRAIN_CONFIG.cliffAngle, 88);
+  assert.equal(DEFAULT_TERRAIN_CONFIG.cliffAngle, 72);
   assert.equal(DEFAULT_TERRAIN_CONFIG.mapRotation, 0);
+  assert.equal(DEFAULT_TERRAIN_CONFIG.cliffStyle, 'dirt');
+  assert.equal(DEFAULT_TERRAIN_CONFIG.sandBiomesEnabled, true);
 
-  // Immediate spawn foothold stays dry and walkable
+  // Immediate spawn foothold stays dry, lush green grass, and walkable
   const spawnInfo = hydrologyAt(0, 0);
   assert.equal(spawnInfo.waterTop, NO_WATER_TOP, 'spawn (0,0) must be dry');
   assert.ok(spawnInfo.h >= 0 && spawnInfo.h <= 32, `spawn height ${spawnInfo.h} must be valid walkable land`);
@@ -142,12 +145,15 @@ test('Perlin Profile terrain matches Image 4: DefaultHeight + FBM Perlin detail,
   let waterCols = 0;
   let drySand = 0;
   let dryGrass = 0;
+  let spawnDrySand = 0;
+  let totalCols = 0;
   let maxCliffStep = 0;
   let minH = Infinity;
   let maxH = -Infinity;
 
   for (let x = -400; x <= 400; x += 4) {
     for (let z = -400; z <= 400; z += 4) {
+      totalCols++;
       const info = hydrologyAt(x, z);
       if (info.h < minH) minH = info.h;
       if (info.h > maxH) maxH = info.h;
@@ -166,6 +172,7 @@ test('Perlin Profile terrain matches Image 4: DefaultHeight + FBM Perlin detail,
         assert.equal(info.waterTop, NO_WATER_TOP, 'dry ground at or above 0 must not have water');
         if (info.isSand) {
           drySand++;
+          if (Math.hypot(x, z) < 56) spawnDrySand++;
         } else {
           dryGrass++;
         }
@@ -178,15 +185,18 @@ test('Perlin Profile terrain matches Image 4: DefaultHeight + FBM Perlin detail,
     }
   }
 
-  assert.equal(drySand, 0, `sand MUST NEVER generate outside water on dry terrain (found ${drySand})`);
-  assert.ok(minH <= -8 && maxH >= 23, `expected reference -10..25 plateau range, got [${minH}..${maxH}]`);
-  assert.ok(waterCols > 200, `expected natural calm water lakes/inlets, found ${waterCols}`);
-  assert.ok(dryGrass > 2000, `expected broad lush green grass meadows and cliffs, found ${dryGrass}`);
-  assert.ok(maxCliffStep >= 2, `expected crisp stepped dirt/stone cliffs, got max step ${maxCliffStep}`);
+  const waterPct = (waterCols / totalCols) * 100;
+  const grassPct = (dryGrass / totalCols) * 100;
+  assert.equal(spawnDrySand, 0, 'grass spawn region within radius 56 must have zero dry sand');
+  assert.ok(waterPct > 1 && waterPct < 12, `expected rare natural water (1%..12%), got ${waterPct.toFixed(1)}%`);
+  assert.ok(grassPct > 70, `expected vast green grass meadows (>70%), got ${grassPct.toFixed(1)}%`);
+  assert.ok(drySand > 100, `expected rare cohesive sand biome far from spawn, found ${drySand}`);
+  assert.ok(minH <= -3 && maxH >= 5, `expected balanced -3..5 terraced range, got [${minH}..${maxH}]`);
+  assert.ok(maxCliffStep >= 2, `expected normal stepped dirt cliffs, got max step ${maxCliffStep}`);
 });
 
-test('Custom cliffAngle and 360-degree mapRotation customize heightmap cleanly while preserving water-only sand', () => {
-  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, cliffAngle: 35, mapRotation: 215 });
+test('Disabling sandBiomesEnabled restricts sand strictly underwater even with custom cliffAngle & mapRotation', () => {
+  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, sandBiomesEnabled: false, cliffAngle: 35, mapRotation: 215 });
   let drySand = 0;
   let diffsFromUnrotated = 0;
   const hRotated = [];
@@ -195,9 +205,9 @@ test('Custom cliffAngle and 360-degree mapRotation customize heightmap cleanly w
     hRotated.push(info.h);
     if (info.waterTop === NO_WATER_TOP && info.isSand) drySand++;
   }
-  assert.equal(drySand, 0, 'dry sand must remain 0 under custom cliffAngle & mapRotation');
+  assert.equal(drySand, 0, 'dry sand must remain 0 when sandBiomesEnabled is false');
 
-  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, cliffAngle: 90, mapRotation: 0 });
+  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, sandBiomesEnabled: false, cliffAngle: 90, mapRotation: 0 });
   for (let i = 0, x = -80; x <= 80; x += 8, i++) {
     if (height(x, 32) !== hRotated[i]) diffsFromUnrotated++;
   }
@@ -205,8 +215,8 @@ test('Custom cliffAngle and 360-degree mapRotation customize heightmap cleanly w
   setTerrainConfig(DEFAULT_TERRAIN_CONFIG);
 });
 
-test('sampleTerrainSlice returns valid cross-section data matching hydrologyAt, FBM bounds, and water-only sand', () => {
-  setTerrainConfig(DEFAULT_TERRAIN_CONFIG);
+test('sampleTerrainSlice returns valid cross-section data matching hydrologyAt, FBM bounds, and water-only sand when disabled', () => {
+  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, sandBiomesEnabled: false });
   const slice = sampleTerrainSlice(-96, 12, 96, 2);
   assert.equal(slice.length, 96);
   for (const pt of slice) {
@@ -215,9 +225,10 @@ test('sampleTerrainSlice returns valid cross-section data matching hydrologyAt, 
     assert.equal(pt.isSand, info.isSand);
     assert.ok(pt.detail >= 0 && pt.detail <= 1);
     if (pt.waterTop === NO_WATER_TOP || pt.h >= pt.waterTop) {
-      assert.equal(pt.isSand, false, 'sand must never appear outside water in terrain slice');
+      assert.equal(pt.isSand, false, 'sand must never appear outside water when sandBiomesEnabled is false');
     }
   }
+  setTerrainConfig(DEFAULT_TERRAIN_CONFIG);
 });
 
 test('Chunk borders are seamless across positive and negative coordinates and config version increments on change', () => {
@@ -246,24 +257,27 @@ test('Chunk borders are seamless across positive and negative coordinates and co
 });
 
 test('Independent heightmapEnabled and perlinEnabled toggles match all 4 terrain states cleanly', () => {
-  // 1. Height Map ON + Perlin OFF => exact stepped DefaultHeight(x, z) plateaus (-10, 5, 25)
-  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, heightmapEnabled: true, perlinEnabled: false });
+  // 1. Height Map ON + Perlin OFF => exact stepped DefaultHeight(x, z) terraces (-3, -1, 1, 3, 5)
+  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, heightmapEnabled: true, perlinEnabled: false, sandBiomesEnabled: false });
   const hmOnlyHeights = new Set();
-  for (let x = -180; x <= 180; x += 6) {
-    for (let z = -180; z <= 180; z += 6) {
+  for (let x = -240; x <= 240; x += 6) {
+    for (let z = -240; z <= 240; z += 6) {
       const hVal = height(x, z);
       hmOnlyHeights.add(hVal);
       if (Math.abs(x) > 10 || Math.abs(z) > 10) {
         const expected = Math.floor(defaultHeightAt(x, z));
         assert.equal(hVal, expected, `Height Map only at (${x},${z}) must equal DefaultHeight=${expected}`);
       }
-      assert.equal(hydrologyAt(x, z).isSand, hVal < 0, 'sand must stay underwater-only');
+      assert.equal(hydrologyAt(x, z).isSand, hVal < 0, 'sand must stay underwater-only when disabled');
     }
   }
-  assert.ok(hmOnlyHeights.has(-10) && hmOnlyHeights.has(5) && hmOnlyHeights.has(25), 'Height Map only must expose -10, 5, and 25 plateaus');
+  assert.ok(
+    hmOnlyHeights.has(-3) && hmOnlyHeights.has(-1) && hmOnlyHeights.has(1) && hmOnlyHeights.has(3) && hmOnlyHeights.has(5),
+    'Height Map only must expose -3, -1, 1, 3, and 5 terraces'
+  );
 
-  // 2. Height Map OFF + Perlin ON => rolling Perlin hills without -10..+25 cliff plateaus
-  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, heightmapEnabled: false, perlinEnabled: true });
+  // 2. Height Map OFF + Perlin ON => rolling Perlin hills without deep cliff plateaus
+  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, heightmapEnabled: false, perlinEnabled: true, sandBiomesEnabled: false });
   let minPerlinOnly = Infinity;
   let maxPerlinOnly = -Infinity;
   let drySandPerlinOnly = 0;
@@ -275,19 +289,18 @@ test('Independent heightmapEnabled and perlinEnabled toggles match all 4 terrain
       if (info.waterTop === NO_WATER_TOP && info.isSand) drySandPerlinOnly++;
     }
   }
-  assert.equal(drySandPerlinOnly, 0, 'Perlin-only hills must never place sand on dry ground');
-  assert.ok(minPerlinOnly >= -3 && maxPerlinOnly <= 12, `Perlin-only hills must stay gently bounded without 25-block cliff plateaus (got [${minPerlinOnly}..${maxPerlinOnly}])`);
-  assert.ok(maxPerlinOnly - minPerlinOnly >= 3, 'Perlin-only hills must have natural undulation');
+  assert.equal(drySandPerlinOnly, 0, 'Perlin-only hills must never place sand on dry ground when disabled');
+  assert.ok(minPerlinOnly >= -3 && maxPerlinOnly <= 12, `Perlin-only hills must stay gently bounded (got [${minPerlinOnly}..${maxPerlinOnly}])`);
+  assert.ok(maxPerlinOnly - minPerlinOnly >= 2, 'Perlin-only hills must have natural undulation');
 
-  // 3. Both OFF => crisp flat green baseline (+5 above sea level)
-  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, heightmapEnabled: false, perlinEnabled: false });
+  // 3. Both OFF => crisp flat green baseline (+1 main meadow terrace above sea level)
+  setTerrainConfig({ ...DEFAULT_TERRAIN_CONFIG, heightmapEnabled: false, perlinEnabled: false, sandBiomesEnabled: false });
   for (let x = -64; x <= 64; x += 8) {
     for (let z = -64; z <= 64; z += 8) {
-      assert.equal(height(x, z), 5, 'Both OFF must produce flat +5 plateau');
+      assert.equal(height(x, z), 1, 'Both OFF must produce flat +1 meadow baseline');
       assert.equal(hydrologyAt(x, z).isSand, false);
     }
   }
 
   setTerrainConfig(DEFAULT_TERRAIN_CONFIG);
 });
-
