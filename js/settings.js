@@ -172,7 +172,7 @@ export const DEFAULT_SETTINGS = {
   hungerEnabled: true,
   hotbarSlot: 0,
   inventorySlots: null,
-  settingsVersion: 38,
+  settingsVersion: 39,
   optPreset: 'balanced',
   renderBackend: 'auto',
   maxPixelRatio: 2,
@@ -834,9 +834,15 @@ export function loadSettings() {
       settings.terrainFrequency = 0.026;
       settings.terrainPersistence = 0.42;
       settings.terrainAmplitude = 3.5;
-      settings.terrainWarpStrength = 4;
+      settings.terrainWarpStrength = 10;
       settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
       settings.settingsVersion = 38;
+      saveSettings();
+    }
+    if (!parsed.settingsVersion || parsed.settingsVersion < 39) {
+      settings.terrainWarpStrength = 10;
+      settings.terrainProfilePoints = DEFAULT_HEIGHT_PROFILE.map(([x, y]) => [x, y]);
+      settings.settingsVersion = 39;
       saveSettings();
     }
     settings.terrainMode = settings.terrainMode === 'classic' ? 'classic' : 'perlin';
@@ -852,7 +858,7 @@ export function loadSettings() {
     settings.terrainCliffAngle = Math.max(1, Math.min(90, Math.round(Number.isFinite(Number(settings.terrainCliffAngle)) ? Number(settings.terrainCliffAngle) : 88)));
     settings.terrainMapRotation = ((Math.round(Number.isFinite(Number(settings.terrainMapRotation)) ? Number(settings.terrainMapRotation) : 0) % 360) + 360) % 360;
     settings.terrainCliffSharpness = Math.max(0, Math.min(0.45, Math.round((Number.isFinite(Number(settings.terrainCliffSharpness)) ? Number(settings.terrainCliffSharpness) : 0) * 100) / 100));
-    settings.terrainWarpStrength = Math.max(0, Math.min(48, Math.round(Number.isFinite(Number(settings.terrainWarpStrength)) ? Number(settings.terrainWarpStrength) : 4)));
+    settings.terrainWarpStrength = Math.max(0, Math.min(48, Math.round(Number.isFinite(Number(settings.terrainWarpStrength)) ? Number(settings.terrainWarpStrength) : 10)));
     settings.terrainMinHeight = Math.max(-64, Math.min(0, Math.round(Number(settings.terrainMinHeight) ?? -16)));
     settings.terrainMaxHeight = Math.max(Math.max(settings.terrainMinHeight + 8, 6), Math.min(128, Math.round(Number(settings.terrainMaxHeight) ?? 32)));
     settings.terrainProfilePoints = sanitizeProfilePoints(settings.terrainProfilePoints);
